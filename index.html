@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Árbol Genealógico Targaryen · Simulador Interactivo (Aegon I → HOTD T2)</title>
+  <style>
+    :root {
+      --bg-deep: #0b0a0e;
+      --bg-grid: rgba(212, 169, 84, 0.055);
+      --panel-bg: rgba(18, 16, 22, 0.94);
+      --panel-border: rgba(212, 169, 84, 0.28);
+      --text-main: #f3ece0;
+      --text-muted: #b3a797;
+      --gold: #d9b15f;
+      --gold-bright: #f5d487;
+      --crimson: #d93848;
+      --crimson-soft: rgba(217, 56, 72, 0.18);
+      --green: #38a86b;
+      --green-soft: rgba(56, 168, 107, 0.18);
+      --velaryon: #34a2bd;
+      --velaryon-soft: rgba(52, 162, 189, 0.18);
+      --arryn: #5b9bd5;
+      --amber: #e5a93c;
+      --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.65);
+      --font-serif: "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-deep); color: var(--text-main);
+      font-family: var(--font-sans); user-select: none;
+    }
+
+    /* Barra Superior */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: 62px; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 16px;
+      background: rgba(14, 12, 18, 0.95);
+      border-bottom: 1px solid var(--panel-border);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-crest {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #8f1d24, #2b070a);
+      border: 1.5px solid var(--gold); display: grid; place-items: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .brand-text h1 {
+      font-family: var(--font-serif); font-size: 15px; letter-spacing: 0.06em;
+      color: var(--gold-bright); white-space: nowrap;
+    }
+    .brand-sub { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+    .spoiler-pill {
+      background: rgba(56, 168, 107, 0.16); border: 1px solid rgba(56, 168, 107, 0.45);
+      color: #7ee3aa; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600;
+    }
+
+    /* Buscador */
+    .search-wrap { position: relative; width: 255px; flex-shrink: 0; }
+    .search-wrap input {
+      width: 100%; height: 35px; padding: 0 30px 0 32px; border-radius: 999px;
+      border: 1px solid rgba(217, 177, 95, 0.32); background: #19161f;
+      color: var(--text-main); font-size: 12.5px; outline: none;
+    }
+    .search-wrap input:focus { border-color: var(--gold-bright); box-shadow: 0 0 0 3px rgba(217, 177, 95, 0.16); }
+    .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 12px; pointer-events: none; }
+    .search-clear {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 15px; display: none;
+    }
+    .search-clear.visible { display: block; }
+    .search-results {
+      position: absolute; top: 41px; left: 0; right: 0; max-height: 330px; overflow-y: auto;
+      background: #17141d; border: 1px solid var(--panel-border); border-radius: 12px;
+      box-shadow: var(--shadow-lg); display: none; z-index: 60;
+    }
+    .search-results.open { display: block; }
+    .search-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .search-item:hover { background: rgba(217, 177, 95, 0.14); }
+    .search-item img { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--gold); flex-shrink: 0; }
+    .search-item-name { font-size: 12.5px; font-weight: 600; }
+    .search-item-meta { font-size: 10.5px; color: var(--text-muted); }
+
+    /* Botones */
+    .era-jumps { display: flex; align-items: center; gap: 6px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      height: 33px; padding: 0 11px; border-radius: 999px;
+      border: 1px solid rgba(217, 177, 95, 0.28); background: #1c1822;
+      color: var(--text-main); font-size: 11.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .btn:hover { border-color: var(--gold-bright); background: rgba(217, 177, 95, 0.16); color: var(--gold-bright); }
+    .btn.active { background: rgba(217, 177, 95, 0.24); border-color: var(--gold-bright); color: var(--gold-bright); }
+    .btn-accent { background: linear-gradient(135deg, #9c202c, #69131c); border-color: #df6975; color: #fff; font-weight: 600; }
+    .btn-accent:hover { background: linear-gradient(135deg, #bd2837, #801823); color: #fff; }
+
+    /* Panel Izquierdo */
+    .controls-panel {
+      position: fixed; top: 74px; left: 14px; width: 242px; max-height: calc(100vh - 92px);
+      overflow-y: auto; z-index: 30; background: var(--panel-bg);
+      border: 1px solid var(--panel-border); border-radius: 12px; box-shadow: var(--shadow-lg);
+      padding: 12px; transition: transform 0.25s ease;
+    }
+    .controls-panel.collapsed { transform: translateX(-266px); }
+    .panel-toggle-btn { position: fixed; top: 74px; left: 14px; z-index: 31; display: none; }
+    .controls-panel.collapsed + .panel-toggle-btn { display: inline-flex; }
+    .panel-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .panel-title { font-family: var(--font-serif); font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--gold); }
+    .icon-mini-btn {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: var(--text-muted);
+      width: 25px; height: 25px; border-radius: 6px; cursor: pointer; display: grid; place-items: center; font-size: 13px;
+    }
+    .icon-mini-btn:hover { color: var(--gold-bright); border-color: var(--gold); }
+    .ctrl-section { padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.07); }
+    .ctrl-section:first-of-type { border-top: none; padding-top: 2px; }
+    .ctrl-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 6px; display: block; }
+    .filter-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip {
+      font-size: 11px; padding: 4px 8px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.04);
+      color: var(--text-muted); cursor: pointer;
+    }
+    .chip:hover { color: var(--text-main); border-color: var(--gold); }
+    .chip.active { background: rgba(217,177,95,0.22); border-color: var(--gold-bright); color: var(--gold-bright); font-weight: 600; }
+    .chip.chip-black.active { background: var(--crimson-soft); border-color: var(--crimson); color: #ff8c96; }
+    .chip.chip-green.active { background: var(--green-soft); border-color: var(--green); color: #7ee3aa; }
+    .chip.chip-velaryon.active { background: var(--velaryon-soft); border-color: var(--velaryon); color: #7ad7ed; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 11.5px; cursor: pointer; }
+    .toggle-row input { accent-color: var(--gold); width: 15px; height: 15px; cursor: pointer; }
+    .legend-list { display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; color: var(--text-muted); }
+    .legend-item { display: flex; align-items: center; gap: 7px; }
+    .leg-line { width: 20px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+    .leg-line.dashed { background: repeating-linear-gradient(90deg, var(--amber) 0 5px, transparent 5px 8px); }
+    .leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Lienzo Pan & Zoom */
+    .viewport {
+      position: fixed; top: 62px; left: 0; right: 0; bottom: 0; overflow: hidden; cursor: grab;
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 50% 10%, rgba(130, 26, 36, 0.16), transparent 52%),
+        radial-gradient(circle at 80% 80%, rgba(36, 115, 72, 0.11), transparent 45%),
+        radial-gradient(var(--bg-grid) 1.2px, transparent 1.2px);
+      background-size: 100% 100%, 100% 100%, 28px 28px;
+    }
+    .viewport.dragging { cursor: grabbing; }
+    .world { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+
+    .era-band {
+      position: absolute; left: 0; height: 220px;
+      border-top: 1px dashed rgba(217, 177, 95, 0.11); pointer-events: none;
+    }
+    .era-label {
+      position: absolute; left: 22px; top: 12px; display: flex; flex-direction: column;
+      padding: 5px 10px; border-left: 3px solid var(--gold);
+      background: rgba(18, 15, 22, 0.78); border-radius: 0 8px 8px 0;
+    }
+    .era-label strong { font-family: var(--font-serif); font-size: 11.5px; color: var(--gold); letter-spacing: 0.1em; }
+    .era-label span { font-size: 10.5px; color: var(--text-muted); }
+
+    .faction-zone { position: absolute; border-radius: 18px; pointer-events: none; z-index: 1; }
+    .faction-zone.zone-black { background: rgba(184, 40, 52, 0.055); border: 1.5px dashed rgba(217, 56, 72, 0.34); }
+    .faction-zone.zone-green { background: rgba(56, 168, 107, 0.06); border: 1.5px dashed rgba(56, 168, 107, 0.38); }
+    .faction-zone-tag {
+      position: absolute; bottom: 10px; left: 16px; font-family: var(--font-serif);
+      font-size: 12px; letter-spacing: 0.14em; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+    }
+    .zone-black .faction-zone-tag { background: rgba(184, 40, 52, 0.28); color: #ff9ea6; border: 1px solid rgba(217, 56, 72, 0.5); }
+    .zone-green .faction-zone-tag { background: rgba(56, 168, 107, 0.28); color: #8cf0b8; border: 1px solid rgba(56, 168, 107, 0.5); }
+
+    /* Conectores SVG */
+    .connectors-svg { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; z-index: 2; }
+    .edge-halo { fill: none; stroke: #0b0a0e; stroke-width: 7.5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.88; }
+    .edge-line { fill: none; stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; transition: opacity 0.22s, stroke-width 0.22s; }
+    .edge-line.marriage-bar { stroke-width: 3.4; }
+    .edge-line.bio-line { stroke-dasharray: 7 5; stroke-width: 2.6; }
+    .edge-group.dimmed { opacity: 0.12; }
+    .edge-group.highlighted .edge-line { stroke-width: 4.5; }
+    .edge-group.kinship-path .edge-line { stroke: #ffd86b !important; stroke-width: 5.2 !important; filter: drop-shadow(0 0 8px rgba(255, 216, 107, 0.85)); }
+
+    .union-badge {
+      position: absolute; transform: translate(-50%, -50%); z-index: 6;
+      min-width: 28px; height: 24px; padding: 0 7px; border-radius: 999px;
+      background: #1a1620; border: 1.5px solid var(--gold); color: var(--gold-bright);
+      font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.65); cursor: pointer; transition: transform 0.15s, opacity 0.2s;
+    }
+    .union-badge:hover { transform: translate(-50%, -50%) scale(1.16); z-index: 15; }
+    .union-badge.bio-badge { border-color: var(--amber); color: var(--amber); background: #241b0e; }
+    .union-badge.dimmed { opacity: 0.14; }
+
+    /* Tarjetas de Personajes */
+    .cards-layer { position: absolute; top: 0; left: 0; z-index: 5; }
+    .person-card {
+      position: absolute; width: 162px; transform: translate(-50%, -50%);
+      background: linear-gradient(180deg, #1d1924 0%, #131018 100%);
+      border: 1.5px solid rgba(217, 177, 95, 0.35); border-radius: 14px;
+      padding: 10px 8px 9px; display: flex; flex-direction: column; align-items: center; text-align: center;
+      cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, opacity 0.22s ease;
+    }
+    .person-card:hover {
+      transform: translate(-50%, -54%) scale(1.04); border-color: var(--gold-bright);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.75), 0 0 18px rgba(217,177,95,0.28); z-index: 20;
+    }
+    .person-card.faction-black { border-color: rgba(217, 56, 72, 0.58); }
+    .person-card.faction-green { border-color: rgba(56, 168, 107, 0.6); }
+    .person-card.faction-velaryon { border-color: rgba(52, 162, 189, 0.58); }
+    .person-card.faction-arryn { border-color: rgba(91, 155, 213, 0.55); }
+    .person-card.is-king::before {
+      content: "♛"; position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+      background: #1b150c; border: 1px solid var(--gold-bright); color: var(--gold-bright);
+      font-size: 11px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+    }
+    .person-card.dimmed { opacity: 0.16; filter: grayscale(0.55); }
+    .person-card.selected { border-color: var(--gold-bright) !important; box-shadow: 0 0 0 3px rgba(245, 212, 135, 0.45), 0 12px 30px rgba(0,0,0,0.85) !important; z-index: 25; }
+    .person-card.hl-ancestor { border-color: #f5d487 !important; box-shadow: 0 0 18px rgba(245, 212, 135, 0.42); }
+    .person-card.hl-spouse { border-color: #ff6b81 !important; box-shadow: 0 0 18px rgba(255, 107, 129, 0.45); }
+    .person-card.hl-descendant { border-color: #5ce1e6 !important; box-shadow: 0 0 18px rgba(92, 225, 230, 0.42); }
+    .person-card.hl-kinship { border-color: #ffd86b !important; box-shadow: 0 0 0 3px rgba(255,216,107,0.45), 0 0 24px rgba(255,216,107,0.55) !important; z-index: 24; }
+
+    .portrait-ring {
+      width: 78px; height: 78px; border-radius: 50%; padding: 2.5px;
+      background: linear-gradient(145deg, var(--gold-bright), #6b4e1e);
+      margin-bottom: 7px; flex-shrink: 0; overflow: hidden;
+    }
+    .faction-black .portrait-ring { background: linear-gradient(145deg, #eb5765, #5e1118); }
+    .faction-green .portrait-ring { background: linear-gradient(145deg, #5fd492, #174a2d); }
+    .faction-velaryon .portrait-ring { background: linear-gradient(145deg, #64d2ec, #144352); }
+    .faction-arryn .portrait-ring { background: linear-gradient(145deg, #8ec5f5, #1e4266); }
+    .portrait-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+    body.hide-faces .portrait-ring { display: none; }
+
+    .card-name { font-family: var(--font-serif); font-size: 12px; font-weight: 700; line-height: 1.22; }
+    .card-title { font-size: 10px; color: var(--text-muted); margin-top: 2px; line-height: 1.22; }
+    .card-dragon {
+      margin-top: 5px; font-size: 9.8px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(217, 177, 95, 0.12); border: 1px solid rgba(217, 177, 95, 0.28);
+      color: var(--gold-bright); max-width: 146px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    body.hide-dragons .card-dragon { display: none; }
+
+    /* Panel Derecho (Ficha) */
+    .dossier {
+      position: fixed; top: 62px; right: 0; bottom: 0; width: 350px; max-width: 92vw; z-index: 35;
+      background: rgba(16, 14, 20, 0.96); border-left: 1px solid var(--panel-border);
+      box-shadow: -12px 0 40px rgba(0,0,0,0.72); transform: translateX(100%);
+      transition: transform 0.25s ease; display: flex; flex-direction: column;
+    }
+    .dossier.open { transform: translateX(0); }
+    .dossier-header { padding: 15px 16px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; gap: 12px; position: relative; }
+    .dossier-close {
+      position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.14); color: var(--text-muted); width: 28px; height: 28px;
+      border-radius: 8px; cursor: pointer; font-size: 16px;
+    }
+    .dossier-avatar { width: 82px; height: 82px; border-radius: 50%; padding: 3px; background: linear-gradient(135deg, var(--gold-bright), #75511a); flex-shrink: 0; }
+    .dossier-avatar img { width: 100%; height: 100%; border-radius: 50%; display: block; }
+    .dossier-head-info { padding-right: 22px; }
+    .dossier-head-info h2 { font-family: var(--font-serif); font-size: 16.5px; color: var(--gold-bright); line-height: 1.2; }
+    .dossier-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+    .dossier-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .d-badge { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.06); }
+    .d-badge.black { background: var(--crimson-soft); border-color: var(--crimson); color: #ff9aa3; }
+    .d-badge.green { background: var(--green-soft); border-color: var(--green); color: #8bf0b8; }
+    .d-badge.velaryon { background: var(--velaryon-soft); border-color: var(--velaryon); color: #84dff5; }
+    .d-badge.dragon { background: rgba(217,177,95,0.16); border-color: var(--gold); color: var(--gold-bright); }
+    .dossier-body { padding: 13px 16px 20px; overflow-y: auto; flex: 1; }
+    .dossier-actions { display: flex; gap: 6px; margin-bottom: 12px; }
+    .dossier-actions .btn { flex: 1; height: 31px; font-size: 11px; }
+    .dossier-bio { font-size: 12.8px; line-height: 1.52; color: #dfd7c8; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 11px; margin-bottom: 13px; user-select: text; }
+    .rel-group { margin-bottom: 12px; }
+    .rel-group h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--gold); margin-bottom: 6px; }
+    .rel-list { display: flex; flex-direction: column; gap: 5px; }
+    .rel-pill {
+      display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 9px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); cursor: pointer;
+    }
+    .rel-pill:hover { background: rgba(217,177,95,0.14); border-color: var(--gold); }
+    .rel-pill img { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--gold); }
+    .rel-pill-name { font-size: 12px; font-weight: 600; display: block; }
+    .rel-pill-note { font-size: 10.5px; color: var(--text-muted); }
+
+    /* Calculadora de Parentesco */
+    .kinship-panel {
+      position: fixed; top: 74px; left: 50%; transform: translateX(-50%) translateY(-14px);
+      width: 550px; max-width: calc(100vw - 24px); z-index: 45;
+      background: rgba(17, 14, 22, 0.97); border: 1.5px solid var(--gold); border-radius: 16px;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.85); padding: 15px 17px;
+      opacity: 0; pointer-events: none; transition: all 0.2s ease;
+    }
+    .kinship-panel.open { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+    .kinship-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+    .kinship-top h2 { font-family: var(--font-serif); font-size: 14px; color: var(--gold-bright); letter-spacing: 0.05em; }
+    .kinship-selectors { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; }
+    .kin-field label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 4px; }
+    .kin-field select { width: 100%; height: 35px; border-radius: 8px; border: 1px solid rgba(217,177,95,0.35); background: #201c28; color: var(--text-main); padding: 0 8px; font-size: 12px; }
+    .kin-presets { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+    .kinship-result { margin-top: 11px; padding: 10px 12px; border-radius: 10px; background: rgba(217,177,95,0.09); border: 1px solid rgba(217,177,95,0.32); font-size: 12.5px; line-height: 1.48; user-select: text; }
+    .kinship-headline { font-family: var(--font-serif); font-size: 14px; color: var(--gold-bright); margin-bottom: 4px; }
+    .kinship-chain { font-size: 11.5px; color: #dcd3c4; margin-top: 5px; }
+
+    /* Controles de Zoom & Tooltip */
+    .zoom-bar {
+      position: fixed; right: 16px; bottom: 16px; z-index: 30;
+      display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+      background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 999px;
+      box-shadow: var(--shadow-lg); transition: right 0.25s ease;
+    }
+    body.dossier-open .zoom-bar { right: 368px; }
+    .zoom-pct { font-size: 11px; font-weight: 600; color: var(--gold-bright); min-width: 42px; text-align: center; }
+
+    .tooltip {
+      position: fixed; z-index: 70; pointer-events: none; background: rgba(14,12,18,0.96);
+      border: 1px solid var(--gold); color: var(--text-main); padding: 6px 10px; border-radius: 8px;
+      font-size: 11.5px; box-shadow: 0 8px 24px rgba(0,0,0,0.75); opacity: 0; transition: opacity 0.14s; max-width: 280px;
+    }
+    .tooltip.visible { opacity: 1; }
+
+    @media (max-width: 1120px) { .era-jumps { display: none; } }
+    @media (max-width: 720px) {
+      .brand-sub { display: none; }
+      .search-wrap { width: 155px; }
+      body.dossier-open .zoom-bar { right: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-crest">🐉</div>
+      <div class="brand-text">
+        <h1>LINAJE TARGARYEN · SIMULADOR</h1>
+        <div class="brand-sub">
+          <span>Aegon I hasta los niños de House of the Dragon</span>
+          <span class="spoiler-pill">✓ Sin spoilers · Hasta fin T2</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Buscar personaje (ej. Aegon, Viserys, Daella)..." autocomplete="off" />
+      <button class="search-clear" id="searchClear">×</button>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <nav class="era-jumps">
+      <button class="btn active" data-era="all">Todo el Árbol</button>
+      <button class="btn" data-era="conquest">Conquista (Gen I–III)</button>
+      <button class="btn" data-era="jaehaerys">Viejo Rey (Gen III–V)</button>
+      <button class="btn" data-era="dance">La Danza (HOTD T1–T2)</button>
+    </nav>
+
+    <button class="btn btn-accent" id="openKinshipBtn">⚡ Parentesco</button>
+  </header>
+
+  <aside class="controls-panel" id="controlsPanel">
+    <div class="panel-header-row">
+      <span class="panel-title">Controles del Simulador</span>
+      <button class="icon-mini-btn" id="collapsePanelBtn" title="Ocultar panel">«</button>
+    </div>
+
+    <div class="ctrl-section">
+      <span class="ctrl-label">Filtrar por Bando / Rol</span>
+      <div class="filter-grid" id="factionFilters">
+        <button class="chip active" data-filter="all">Todos</button>
+        <button class="chip chip-black" data-filter="black">Bando Negro</button>
+        <button class="chip chip-green" data-filter="green">Bando Verde</button>
+        <button class="chip chip-velaryon" data-filter="velaryon">Velaryon</button>
+        <button class="chip" data-filter="kings">♛ Reyes</button>
+      </div>
+    </div>
+
+    <div class="ctrl-section">
+      <span class="ctrl-label">Capas Visuales</span>
+      <label class="toggle-row"><span>Mostrar caras (retratos)</span><input type="checkbox" id="toggleFaces" checked /></label>
+      <label class="toggle-row"><span>Mostrar dragones</span><input type="checkbox" id="toggleDragons" checked /></label>
+      <label class="toggle-row"><span>Padre biológico (Harwin Strong)</span><input type="checkbox" id="toggleHarwin" checked /></label>
+      <label class="toggle-row"><span>1.ª esposa de Daemon (Rhea Royce)</span><input type="checkbox" id="toggleRhea" /></label>
+      <label class="toggle-row"><span>Los 13 hijos de Jaehaerys I</span><input type="checkbox" id="toggleJaehaerysAll" /></label>
+    </div>
+
+    <div class="ctrl-section">
+      <span class="ctrl-label">Guía de Lectura</span>
+      <div class="legend-list">
+        <div class="legend-item"><span class="leg-line" style="background:#d9b15f"></span> Matrimonio / Unión (💍, 1.º, 2.º)</div>
+        <div class="legend-item"><span class="leg-line" style="background:#38a3bd"></span> Descendencia Velaryon / Oficial</div>
+        <div class="legend-item"><span class="leg-line" style="background:#5b9bd5"></span> Línea Arryn (Daella → Aemma)</div>
+        <div class="legend-item"><span class="leg-line dashed"></span> Paternidad biológica (Harwin)</div>
+        <div class="legend-item"><span class="leg-dot" style="background:#d93848"></span> Bando Negro · <span class="leg-dot" style="background:#38a86b"></span> Bando Verde</div>
+      </div>
+    </div>
+  </aside>
+  <button class="btn panel-toggle-btn" id="expandPanelBtn">☰ Controles</button>
+
+  <main class="viewport" id="viewport">
+    <div class="world" id="world">
+      <div id="eraBands"></div>
+      <div id="factionZones"></div>
+      <svg class="connectors-svg" id="connectorsSvg"></svg>
+      <div id="unionBadges"></div>
+      <div class="cards-layer" id="cardsLayer"></div>
+    </div>
+  </main>
+
+  <aside class="dossier" id="dossier">
+    <div class="dossier-header" id="dossierHeader"></div>
+    <div class="dossier-body" id="dossierBody"></div>
+  </aside>
+
+  <section class="kinship-panel" id="kinshipPanel">
+    <div class="kinship-top">
+      <h2>⚡ CALCULADORA DE PARENTESCO TARGARYEN</h2>
+      <button class="icon-mini-btn" id="closeKinshipBtn">×</button>
+    </div>
+    <div class="kinship-selectors">
+      <div class="kin-field"><label for="kinSelectA">Personaje A</label><select id="kinSelectA"></select></div>
+      <button class="btn" id="swapKinBtn" style="height:35px;padding:0 10px;">⇄</button>
+      <div class="kin-field"><label for="kinSelectB">Personaje B</label><select id="kinSelectB"></select></div>
+    </div>
+    <div class="kin-presets">
+      <button class="chip" data-pair="daemon,rhaenyra">Daemon ↔ Rhaenyra</button>
+      <button class="chip" data-pair="viserys1,aemma">Viserys I ↔ Aemma</button>
+      <button class="chip" data-pair="aegon1,jacaerys">Aegon I ↔ Jacaerys</button>
+      <button class="chip" data-pair="rhaenys_tqwn,aemond">Rhaenys ↔ Aemond</button>
+      <button class="chip" data-pair="baela,jacaerys">Baela ↔ Jacaerys</button>
+    </div>
+    <div class="kinship-result" id="kinshipResult"></div>
+  </section>
+
+  <div class="zoom-bar">
+    <button class="icon-mini-btn" id="zoomOutBtn">−</button>
+    <span class="zoom-pct" id="zoomPct">60%</span>
+    <button class="icon-mini-btn" id="zoomInBtn">+</button>
+    <button class="btn" id="fitBtn" style="height:27px;font-size:11px;padding:0 10px;">Ajustar</button>
+    <button class="btn" id="clearSelBtn" style="height:27px;font-size:11px;padding:0 10px;display:none;">Limpiar</button>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+<script>
+(() => {
+  /* =========================================================================
+     1. GENERADOR DE RETRATOS ILUSTRADOS SVG (100% OFFLINE · 51 CARAS ÚNICAS)
+     ========================================================================= */
+  function buildPortraitURI(cid, o = {}) {
+    const bg1 = o.bg1 || "#5a1414", bg2 = o.bg2 || "#1b0606", rim = o.rim || "#9e2d2d";
+    const skin = o.skin || "#dfb999", skinSh = o.skinSh || "#b68866", skinHi = o.skinHi || "#f2d4b8";
+    const hair = o.hair || "#e4dfd2", hairSh = o.hairSh || "#a69e8c", hairHi = o.hairHi || "#faf7ef";
+    const style = o.style || "long_wavy", gender = o.gender || "M", age = o.age || "adult";
+    const beard = o.beard || "none", crown = o.crown || "none", expr = o.expr || "stern";
+    const outfit1 = o.outfit1 || "#1b181d", outfit2 = o.outfit2 || "#7d1c1c", trim = o.trim || "#cfa654";
+    const eyePatch = !!o.eyePatch;
+    const eyeL = o.eye === "hetero" ? "#7b5cc4" : (o.eye || "#6a5acd");
+    const eyeR = o.eye === "hetero" ? "#3d8b55" : (o.eye || "#6a5acd");
+
+    const jaw = age === "child"
+      ? "M 64 96 C 64 130, 80 150, 100 150 C 120 150, 136 130, 136 96 C 136 68, 122 54, 100 54 C 78 54, 64 68, 64 96 Z"
+      : (gender === "F"
+          ? "M 66 94 C 66 124, 80 148, 100 150 C 120 148, 134 124, 134 94 C 134 62, 120 48, 100 48 C 80 48, 66 62, 66 94 Z"
+          : "M 62 92 C 62 125, 76 147, 90 152 L 110 152 C 124 147, 138 125, 138 92 C 138 59, 123 45, 100 45 C 77 45, 62 59, 62 92 Z");
+    const nw = (gender === "F" || age === "child") ? 13 : 17;
+
+    let backHair = "";
+    if (style === "locs") {
+      backHair = `<path d="M 42 82 C 36 128, 34 170, 40 200 L 160 200 C 166 170, 164 128, 158 82 C 154 40, 132 24, 100 24 C 68 24, 46 40, 42 82 Z" fill="url(#hg_${cid})"/>
+        <path d="M 48 80 L 42 195 M 57 82 L 53 196 M 66 86 L 64 196 M 152 80 L 158 195 M 143 82 L 147 196 M 134 86 L 136 196" stroke="${hairSh}" stroke-width="3.2" opacity="0.72"/>`;
+    } else if (["long_wavy", "warrior_braid", "royal_updo"].includes(style)) {
+      backHair = `<path d="M 46 86 C 42 128, 36 168, 44 198 L 156 198 C 164 168, 158 128, 154 86 C 150 42, 132 28, 100 28 C 68 28, 50 42, 46 86 Z" fill="url(#hg_${cid})"/>
+        <path d="M 54 110 C 48 144, 46 174, 52 195 M 146 110 C 152 144, 154 174, 148 195" stroke="${hairSh}" stroke-width="2.2" fill="none" opacity="0.6"/>`;
+    } else if (style === "septa_veil") {
+      backHair = `<path d="M 40 94 C 34 136, 30 172, 36 200 L 164 200 C 170 172, 166 136, 160 94 C 156 44, 134 26, 100 26 C 66 26, 44 44, 40 94 Z" fill="#dcd9d0" stroke="#9d998d" stroke-width="2"/>`;
+    } else if (style === "maester_hood") {
+      backHair = `<path d="M 44 92 C 38 136, 36 174, 42 200 L 158 200 C 164 174, 162 136, 156 92 C 152 46, 132 28, 100 28 C 68 28, 48 46, 44 92 Z" fill="#4e4b47" stroke="#2c2a27" stroke-width="2"/>`;
+    } else if (["medium_waves", "swept_back", "sleek_long"].includes(style)) {
+      backHair = `<path d="M 49 86 C 45 124, 47 156, 55 184 L 145 184 C 153 156, 155 124, 151 86 C 148 44, 130 30, 100 30 C 70 30, 52 44, 49 86 Z" fill="url(#hg_${cid})"/>`;
+    } else {
+      backHair = `<path d="M 55 86 C 53 108, 56 126, 62 138 L 138 138 C 144 126, 147 108, 145 86 C 144 46, 126 32, 100 32 C 74 32, 56 46, 55 86 Z" fill="url(#hg_${cid})"/>`;
+    }
+
+    let frontHair = "";
+    if (style === "locs") {
+      frontHair = `<path d="M 54 90 C 52 50, 72 32, 100 32 C 128 32, 148 50, 146 90 C 140 68, 126 56, 100 56 C 74 56, 60 68, 54 90 Z" fill="url(#hg_${cid})"/>
+        <path d="M 64 46 Q 74 40 82 54 M 84 40 Q 94 36 98 54 M 116 40 Q 106 36 102 54 M 136 46 Q 126 40 118 54" stroke="${hairSh}" stroke-width="2.4" fill="none" opacity="0.65"/>`;
+    } else if (style === "warrior_braid") {
+      frontHair = `<path d="M 58 88 C 58 56, 74 38, 100 38 C 126 38, 142 56, 142 88 C 138 72, 126 60, 100 58 C 74 60, 62 72, 58 88 Z" fill="url(#hg_${cid})"/>
+        <path d="M 60 80 C 54 108, 52 138, 58 172 M 140 80 C 146 108, 148 138, 142 172" stroke="${hair}" stroke-width="11" stroke-linecap="round" fill="none"/>`;
+    } else if (style === "septa_veil") {
+      frontHair = `<path d="M 54 96 C 54 58, 72 40, 100 40 C 128 40, 146 58, 146 96 C 146 114, 140 132, 134 148 L 146 154 C 152 132, 156 110, 156 88 C 156 46, 134 28, 100 28 C 66 28, 44 46, 44 88 C 44 110, 48 132, 54 154 L 66 148 C 60 132, 54 114, 54 96 Z" fill="#ebe7dc" stroke="#a6a091" stroke-width="1.5"/>`;
+    } else if (style === "curls_short") {
+      frontHair = `<path d="M 56 88 C 54 54, 72 34, 100 34 C 128 34, 146 54, 144 88 C 138 74, 130 62, 116 62 C 106 62, 102 68, 96 64 C 86 58, 70 64, 56 88 Z" fill="url(#hg_${cid})"/>`;
+    } else if (style === "child_soft") {
+      frontHair = `<path d="M 60 92 C 60 58, 76 42, 100 42 C 124 42, 140 58, 140 92 C 134 76, 122 66, 100 66 C 78 66, 66 76, 60 92 Z" fill="url(#hg_${cid})"/>`;
+    } else {
+      frontHair = `<path d="M 56 92 C 56 54, 74 36, 100 36 C 126 36, 144 54, 144 92 C 138 72, 126 60, 100 58 C 74 60, 62 72, 56 92 Z" fill="url(#hg_${cid})"/>
+        <path d="M 64 76 C 58 98, 56 122, 60 144 M 136 76 C 142 98, 144 122, 140 144" stroke="${hairHi}" stroke-width="2.6" fill="none" opacity="0.45"/>`;
+    }
+
+    const brows = expr === "fierce"
+      ? `<path d="M 73 86 Q 83 84 93 90 M 127 86 Q 117 84 107 90" stroke="${hairSh}" stroke-width="3.1" stroke-linecap="round" fill="none"/>`
+      : `<path d="M 74 87 Q 84 82 93 86 M 126 87 Q 116 82 107 86" stroke="${hairSh}" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
+    const mouth = expr === "fierce"
+      ? `<path d="M 88 128 Q 100 125 112 128" stroke="#6d3a34" stroke-width="2.3" stroke-linecap="round" fill="none"/>`
+      : `<path d="M 88 127 Q 100 131 112 127" stroke="#85453d" stroke-width="2.1" stroke-linecap="round" fill="none"/>`;
+
+    let beardSvg = "";
+    if (beard === "full_long") {
+      beardSvg = `<path d="M 65 112 C 64 148, 76 184, 100 192 C 124 184, 136 148, 135 112 C 128 134, 118 142, 100 142 C 82 142, 72 134, 65 112 Z" fill="url(#hg_${cid})"/>
+        <path d="M 82 124 Q 100 116 118 124 Q 108 132 100 128 Q 92 132 82 124 Z" fill="${hairHi}"/>`;
+    } else if (beard === "royal_trim" || beard === "heavy") {
+      beardSvg = `<path d="M 65 112 C 66 142, 80 157, 100 158 C 120 157, 134 142, 135 112 C 128 132, 116 142, 100 142 C 84 142, 72 132, 65 112 Z" fill="url(#hg_${cid})" opacity="0.93"/>
+        <path d="M 84 123 Q 100 118 116 123 Q 107 129 100 126 Q 93 129 84 123 Z" fill="${hairSh}"/>`;
+    } else if (beard === "short" || beard === "stubble") {
+      beardSvg = `<path d="M 68 121 C 72 144, 84 154, 100 155 C 116 154, 128 144, 132 121 C 124 138, 114 145, 100 145 C 86 145, 76 138, 68 121 Z" fill="${hairSh}" opacity="${beard === 'short' ? 0.65 : 0.28}"/>`;
+    }
+
+    let crownSvg = "";
+    if (crown === "conqueror") {
+      crownSvg = `<path d="M 59 64 L 64 46 L 76 54 L 88 42 L 100 50 L 112 42 L 124 54 L 136 46 L 141 64 Q 100 70 59 64 Z" fill="#3a3d42" stroke="#181a1d" stroke-width="2"/>
+        <rect x="95" y="52" width="10" height="10" rx="1" fill="#b81424" stroke="#f0a0a8" stroke-width="0.9"/>`;
+    } else if (crown === "seven_point") {
+      crownSvg = `<path d="M 60 64 L 64 44 L 74 54 L 82 40 L 92 52 L 100 36 L 108 52 L 118 40 L 126 54 L 136 44 L 140 64 Q 100 69 60 64 Z" fill="#d4af52" stroke="#6e5418" stroke-width="1.8"/>
+        <circle cx="100" cy="56" r="3.4" fill="#c92434"/><circle cx="83" cy="57" r="2.5" fill="#2e72b8"/><circle cx="117" cy="57" r="2.5" fill="#2d9454"/>`;
+    } else if (crown === "gold_king" || crown === "queen_gold") {
+      crownSvg = `<path d="M 61 63 L 67 46 L 83 54 L 100 40 L 117 54 L 133 46 L 139 63 Q 100 68 61 63 Z" fill="#dfb758" stroke="#705519" stroke-width="1.6"/>
+        <circle cx="100" cy="54" r="3.2" fill="#b81b2c"/>`;
+    } else if (crown === "circlet_silver" || crown === "circlet_gold") {
+      const cc = crown === "circlet_silver" ? "#d4d8df" : "#e0ba60";
+      crownSvg = `<path d="M 64 64 Q 100 56 136 64 Q 100 61 64 64 Z" fill="${cc}" stroke="#595959" stroke-width="1.4"/>
+        <circle cx="100" cy="59" r="3" fill="#b81d2c"/>`;
+    } else if (crown === "maester_chain") {
+      crownSvg = `<path d="M 64 166 Q 100 184 136 166" stroke="#b5a689" stroke-width="5.5" stroke-dasharray="6 3" fill="none"/>`;
+    }
+
+    const patchSvg = eyePatch
+      ? `<path d="M 62 78 L 136 104" stroke="#141214" stroke-width="4.5"/><ellipse cx="117" cy="98" rx="13" ry="10.5" fill="#18151a" stroke="#474047" stroke-width="1.5"/>`
+      : "";
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+      <defs>
+        <radialGradient id="bg_${cid}" cx="50%" cy="38%" r="65%"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></radialGradient>
+        <linearGradient id="sk_${cid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${skinHi}"/><stop offset="55%" stop-color="${skin}"/><stop offset="100%" stop-color="${skinSh}"/></linearGradient>
+        <linearGradient id="hg_${cid}" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="${hairHi}"/><stop offset="55%" stop-color="${hair}"/><stop offset="100%" stop-color="${hairSh}"/></linearGradient>
+        <clipPath id="cp_${cid}"><circle cx="100" cy="100" r="98"/></clipPath>
+      </defs>
+      <g clip-path="url(#cp_${cid})">
+        <rect width="200" height="200" fill="url(#bg_${cid})"/>
+        ${backHair}
+        <path d="M 24 202 C 28 166, 56 152, 82 148 L 118 148 C 144 152, 172 166, 176 202 Z" fill="${outfit1}" stroke="#0e0c0d" stroke-width="2"/>
+        <path d="M 74 150 L 100 186 L 126 150 L 116 148 L 100 172 L 84 148 Z" fill="${outfit2}"/>
+        <path d="M 72 151 L 100 188 L 128 151" fill="none" stroke="${trim}" stroke-width="2.4"/>
+        <path d="M ${100-nw} 134 L ${100-nw-2} 158 Q 100 168 ${100+nw+2} 158 L ${100+nw} 134 Z" fill="url(#sk_${cid})"/>
+        <ellipse cx="64" cy="103" rx="5.5" ry="10" fill="${skin}"/><ellipse cx="136" cy="103" rx="5.5" ry="10" fill="${skinSh}"/>
+        <path d="${jaw}" fill="url(#sk_${cid})" stroke="${skinSh}" stroke-width="1.2"/>
+        <ellipse cx="83" cy="98" rx="9" ry="5" fill="#f7f4ee"/><ellipse cx="117" cy="98" rx="9" ry="5" fill="#f7f4ee"/>
+        <circle cx="83.5" cy="98" r="4" fill="${eyeL}"/><circle cx="116.5" cy="98" r="4" fill="${eyeR}"/>
+        <circle cx="83.5" cy="98" r="2" fill="#141114"/><circle cx="116.5" cy="98" r="2" fill="#141114"/>
+        <circle cx="85" cy="96.5" r="1.2" fill="#fff"/><circle cx="118" cy="96.5" r="1.2" fill="#fff"/>
+        <path d="M 73 97 Q 83 91 93 97 M 107 97 Q 117 91 127 97" stroke="#2c201b" stroke-width="1.9" fill="none"/>
+        ${brows}
+        <path d="M 100 95 L 97.5 113 Q 100 116 103 113" stroke="${skinSh}" stroke-width="1.8" fill="none"/>
+        ${mouth}
+        ${beardSvg}
+        ${frontHair}
+        ${patchSvg}
+        ${crownSvg}
+      </g>
+      <circle cx="100" cy="100" r="97.5" fill="none" stroke="${rim}" stroke-width="3.5"/>
+    </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  /* =========================================================================
+     2. DATOS COMPLETOS (51 PERSONAJES · SIN SPOILERS HASTA FINAL T2 HOTD)
+     ========================================================================= */
+  const Y = { 1: 150, 2: 410, 3: 680, 4: 980, 5: 1300, 6: 1650, 7: 2010 };
+  const VEL_SKIN = { skin: "#9e6b4b", skinSh: "#6e462d", skinHi: "#bd8866" };
+
+  const PEOPLE = [
+    // GEN 1
+    { id:"visenya", name:"Visenya Targaryen", short:"Visenya", title:"Reina Conquistadora", house:"Targaryen", gen:1, faction:"historic", gender:"F", king:false, dragon:"Vhagar", x:1000, y:Y[1],
+      bio:"Hermana mayor y esposa de Aegon I. Guerrera formidable, portadora de Hermana Oscura y primera jinete de Vhagar. Madre de Maegor I.",
+      art:{ style:"warrior_braid", gender:"F", crown:"circlet_silver", expr:"fierce", outfit2:"#781720" } },
+    { id:"aegon1", name:"Aegon I Targaryen", short:"Aegon I", title:"El Conquistador · 1.º Rey", house:"Targaryen", gen:1, faction:"historic", gender:"M", king:true, dragon:"Balerion", x:1240, y:Y[1],
+      bio:"Fundador de la dinastía en Poniente y forjador del Trono de Hierro. Conquistó seis de los Siete Reinos junto a Visenya y Rhaenys montando a Balerion.",
+      art:{ bg1:"#6e1616", style:"medium_waves", beard:"stubble", crown:"conqueror", expr:"fierce" } },
+    { id:"rhaenys1", name:"Rhaenys Targaryen", short:"Rhaenys (Conq.)", title:"Reina Conquistadora", house:"Targaryen", gen:1, faction:"historic", gender:"F", king:false, dragon:"Meraxes", x:1480, y:Y[1],
+      bio:"Hermana menor y esposa de Aegon I. Jinete de Meraxes y madre de Aenys I, de quien desciende toda la rama posterior de la dinastía.",
+      art:{ bg1:"#6e1a24", style:"long_wavy", gender:"F", crown:"circlet_gold", expr:"warm", outfit2:"#9c2230" } },
+
+    // GEN 2
+    { id:"maegor1", name:"Maegor I Targaryen", short:"Maegor I", title:"El Cruel · 3.º Rey (Sin hijos)", house:"Targaryen", gen:2, faction:"historic", gender:"M", king:true, dragon:"Balerion", x:1080, y:Y[2],
+      bio:"Hijo de Aegon I y Visenya. Reinó tras Aenys I con mano de hierro y ordenó construir la Fortaleza Roja. Murió sin descendencia.",
+      art:{ bg1:"#4a0b0b", style:"short_king", beard:"heavy", crown:"conqueror", expr:"fierce" } },
+    { id:"aenys1", name:"Aenys I Targaryen", short:"Aenys I", title:"2.º Rey de los Siete Reinos", house:"Targaryen", gen:2, faction:"historic", gender:"M", king:true, dragon:"Azogue (Quicksilver)", x:1360, y:Y[2],
+      bio:"Hijo de Aegon I y Rhaenys. De carácter amable, enfrentó revueltas de la Fe Militante. Padre de Jaehaerys I y Alysanne.",
+      art:{ bg1:"#631b18", style:"curls_short", beard:"royal_trim", crown:"gold_king", expr:"warm" } },
+    { id:"alyssa_velaryon", name:"Alyssa Velaryon", short:"Alyssa Velaryon", title:"Reina Consorte", house:"Velaryon", gen:2, faction:"velaryon", gender:"F", king:false, dragon:null, x:1600, y:Y[2],
+      bio:"Noble de Casa Velaryon y esposa del rey Aenys I. Protegió a sus hijos durante el reinado de Maegor y fue regente al inicio del gobierno de Jaehaerys I.",
+      art:{ bg1:"#174957", bg2:"#071920", rim:"#2c758a", style:"royal_updo", gender:"F", eye:"#4b89a8", crown:"circlet_silver", outfit1:"#12303b", outfit2:"#1e596b" } },
+
+    // GEN 3
+    { id:"rhaena_g2", name:"Rhaena Targaryen", short:"Rhaena", title:"Princesa · Hija de Aenys I", house:"Targaryen", gen:3, faction:"historic", gender:"F", king:false, dragon:"Sueñafuego (Dreamfyre)", x:840, y:Y[3],
+      bio:"Primogénita de Aenys I y Alyssa Velaryon. Primera jinete de Sueñafuego (Dreamfyre).",
+      art:{ style:"long_wavy", gender:"F", crown:"circlet_gold" } },
+    { id:"aegon_uncrowned", name:"Aegon Targaryen", short:"Aegon (Sin Corona)", title:"Heredero de Aenys I", house:"Targaryen", gen:3, faction:"historic", gender:"M", king:false, dragon:"Azogue (Quicksilver)", x:1060, y:Y[3],
+      bio:"Hijo mayor varón de Aenys I, llamado 'el Sin Corona' por no llegar a gobernar tras la usurpación de su tío Maegor I.",
+      art:{ style:"short_king", age:"young" } },
+    { id:"viserys_g2", name:"Viserys Targaryen", short:"Viserys (h. Aenys)", title:"Príncipe · Hijo de Aenys I", house:"Targaryen", gen:3, faction:"historic", gender:"M", king:false, dragon:null, x:1270, y:Y[3],
+      bio:"Segundo hijo varón de Aenys I y Alyssa Velaryon. Falleció joven durante el conflicto contra Maegor I.",
+      art:{ style:"curls_short", age:"young" } },
+    { id:"jaehaerys1", name:"Jaehaerys I Targaryen", short:"Jaehaerys I", title:"El Viejo Rey · 4.º Rey", house:"Targaryen", gen:3, faction:"historic", gender:"M", king:true, dragon:"Vermithor", x:1500, y:Y[3],
+      bio:"El rey más longevo y pacífico de la dinastía. Convocó el Gran Consejo del 101 d.C. (visto en el episodio 1 de HOTD) donde los señores eligieron a Viserys I sobre Rhaenys.",
+      art:{ bg1:"#6e2814", rim:"#c99b3c", hair:"#f2f0e8", hairSh:"#b8b4a8", style:"long_wavy", beard:"full_long", crown:"seven_point" } },
+    { id:"alysanne", name:"Alysanne Targaryen", short:"Reina Alysanne", title:"La Bondadosa Reina", house:"Targaryen", gen:3, faction:"historic", gender:"F", king:false, dragon:"Ala de Plata (Silverwing)", x:1740, y:Y[3],
+      bio:"Hermana y esposa de Jaehaerys I. Muy querida por el pueblo y madre de trece hijos, incluidos Aemon, Baelon y Daella.",
+      art:{ bg1:"#692a1e", rim:"#c79e46", hair:"#efeae0", style:"royal_updo", gender:"F", eye:"#4678b5", crown:"queen_gold" } },
+    { id:"vaella_g2", name:"Vaella Targaryen", short:"Vaella", title:"Princesa · Hija de Aenys I", house:"Targaryen", gen:3, faction:"historic", gender:"F", king:false, dragon:null, x:1970, y:Y[3],
+      bio:"Hija menor de Aenys I y Alyssa Velaryon. Falleció siendo bebé.",
+      art:{ style:"child_soft", gender:"F", age:"child" } },
+
+    // GEN 4 (Hijos de Jaehaerys I)
+    { id:"jocelyn_baratheon", name:"Lady Jocelyn Baratheon", short:"Jocelyn Baratheon", title:"Esposa de Aemon", house:"Baratheon", gen:4, faction:"historic", gender:"F", king:false, dragon:null, x:260, y:Y[4],
+      bio:"Noble de la Casa Baratheon de Bastión de Tormentas. Esposa del príncipe Aemon Targaryen y madre de la princesa Rhaenys.",
+      art:{ bg1:"#5e4612", bg2:"#1c1404", rim:"#b88c28", hair:"#1f1d1d", hairSh:"#0d0c0c", hairHi:"#474343", style:"long_wavy", gender:"F", eye:"#2e67a6", crown:"circlet_gold", outfit2:"#946f18" } },
+    { id:"aemon", name:"Príncipe Aemon Targaryen", short:"Príncipe Aemon", title:"Heredero de Jaehaerys I", house:"Targaryen", gen:4, faction:"historic", gender:"M", king:false, dragon:"Caraxes", x:480, y:Y[4],
+      bio:"Hijo mayor superviviente de Jaehaerys I y Alysanne. Padre de la princesa Rhaenys y primer jinete de Caraxes.",
+      art:{ style:"swept_back", beard:"stubble", crown:"circlet_gold" } },
+    { id:"baelon", name:"Príncipe Baelon Targaryen", short:"Príncipe Baelon", title:"Padre de Viserys y Daemon", house:"Targaryen", gen:4, faction:"historic", gender:"M", king:false, dragon:"Vhagar", x:920, y:Y[4],
+      bio:"Segundo hijo varón adulto de Jaehaerys I y Alysanne. Padre de Viserys I y Daemon.",
+      art:{ style:"medium_waves", beard:"short", expr:"fierce" } },
+    { id:"alyssa_targaryen", name:"Princesa Alyssa Targaryen", short:"Alyssa Targaryen", title:"Esposa de Baelon", house:"Targaryen", gen:4, faction:"historic", gender:"F", king:false, dragon:"Meleys", x:1150, y:Y[4],
+      bio:"Hija de Jaehaerys I y Alysanne, casada con su hermano Baelon. Famosa por tener un ojo violeta y otro verde. Madre de Viserys I y Daemon.",
+      art:{ hair:"#d9cda8", hairSh:"#9e9069", style:"medium_waves", gender:"F", eye:"hetero" } },
+    { id:"daella", name:"Princesa Daella Targaryen", short:"Princesa Daella", title:"Madre de Aemma Arryn", house:"Targaryen", gen:4, faction:"arryn", gender:"F", king:false, dragon:null, x:1460, y:Y[4],
+      bio:"Hija de Jaehaerys I y Alysanne. Se casó con Lord Rodrik Arryn del Valle y dio a luz a Aemma Arryn, explicando la sangre Targaryen de la primera esposa de Viserys I.",
+      art:{ bg1:"#2b4263", bg2:"#0c1524", rim:"#4c73ab", style:"long_wavy", gender:"F", outfit1:"#1c2a40", outfit2:"#3b5e8c" } },
+    { id:"rodrik_arryn", name:"Lord Rodrik Arryn", short:"Rodrik Arryn", title:"Señor del Nido de Águilas", house:"Arryn", gen:4, faction:"arryn", gender:"M", king:false, dragon:null, x:1690, y:Y[4],
+      bio:"Señor del Valle y esposo de la princesa Daella Targaryen. Padre de la reina Aemma Arryn y abuelo materno de Rhaenyra.",
+      art:{ bg1:"#1f3f66", bg2:"#081424", rim:"#3d73b3", hair:"#695c50", hairSh:"#3d352e", style:"short_king", eye:"#386494", beard:"royal_trim", outfit1:"#142740", outfit2:"#2b5587" } },
+
+    // Otros 9 hijos de Jaehaerys I (opcionales)
+    { id:"aegon_g3", name:"Aegon Targaryen", short:"Aegon (h. Jaeh.)", title:"1.º hijo de Jaehaerys I", house:"Targaryen", gen:4, faction:"historic", gender:"M", king:false, dragon:null, x:2000, y:Y[4], optional:"jaehaerys_all", bio:"Primogénito de Jaehaerys I y Alysanne. Falleció bebé.", art:{ style:"child_soft", age:"child" } },
+    { id:"daenerys_g3", name:"Daenerys Targaryen", short:"Daenerys (h. Jaeh.)", title:"Hija de Jaehaerys I", house:"Targaryen", gen:4, faction:"historic", gender:"F", king:false, dragon:null, x:2190, y:Y[4], optional:"jaehaerys_all", bio:"Hija mayor de Jaehaerys I y Alysanne. Murió de niña.", art:{ style:"child_soft", gender:"F", age:"child" } },
+    { id:"maegelle", name:"Septa Maegelle", short:"Maegelle", title:"Septa de la Fe", house:"Targaryen", gen:4, faction:"historic", gender:"F", king:false, dragon:null, x:2380, y:Y[4], optional:"jaehaerys_all", bio:"Hija de Jaehaerys I dedicada a la Fe de los Siete.", art:{ bg1:"#3c3a36", rim:"#8a8579", style:"septa_veil", gender:"F", outfit1:"#d9d4c7", outfit2:"#a8a294" } },
+    { id:"vaegon", name:"Archimaestre Vaegon", short:"Vaegon", title:"Archimaestre · Ciudadela", house:"Targaryen", gen:4, faction:"historic", gender:"M", king:false, dragon:null, x:2570, y:Y[4], optional:"jaehaerys_all", bio:"Hijo estudioso de Jaehaerys I que rechazó el trono para ser archimaestre. Sugirió el Gran Consejo del 101.", art:{ bg1:"#383530", rim:"#7d7668", style:"maester_hood", crown:"maester_chain", outfit1:"#423f3b", outfit2:"#2b2926" } },
+    { id:"saera", name:"Saera Targaryen", short:"Saera", title:"Exiliada en Essos", house:"Targaryen", gen:4, faction:"historic", gender:"F", king:false, dragon:null, x:2760, y:Y[4], optional:"jaehaerys_all", bio:"Hija rebelde de Jaehaerys I y Alysanne que huyó a las Ciudades Libres.", art:{ bg1:"#661831", style:"long_wavy", gender:"F", expr:"fierce" } },
+    { id:"viserra", name:"Viserra Targaryen", short:"Viserra", title:"Hija de Jaehaerys I", house:"Targaryen", gen:4, faction:"historic", gender:"F", king:false, dragon:null, x:2950, y:Y[4], optional:"jaehaerys_all", bio:"Hija de Jaehaerys I que murió joven en Desembarco del Rey.", art:{ style:"royal_updo", gender:"F", crown:"circlet_silver" } },
+    { id:"gaemon_g3", name:"Gaemon Targaryen", short:"Gaemon", title:"Hijo de Jaehaerys I", house:"Targaryen", gen:4, faction:"historic", gender:"M", king:false, dragon:null, x:3140, y:Y[4], optional:"jaehaerys_all", bio:"Hijo de Jaehaerys I que falleció en la infancia.", art:{ style:"child_soft", age:"child" } },
+    { id:"valerion_g3", name:"Valerion Targaryen", short:"Valerion", title:"Hijo de Jaehaerys I", house:"Targaryen", gen:4, faction:"historic", gender:"M", king:false, dragon:null, x:3330, y:Y[4], optional:"jaehaerys_all", bio:"Hijo de Jaehaerys I que falleció bebé.", art:{ style:"child_soft", age:"child" } },
+    { id:"gael", name:"Gael Targaryen", short:"Gael", title:"La Hija del Invierno", house:"Targaryen", gen:4, faction:"historic", gender:"F", king:false, dragon:null, x:3520, y:Y[4], optional:"jaehaerys_all", bio:"La menor de los trece hijos de Jaehaerys I y Alysanne.", art:{ style:"long_wavy", gender:"F" } },
+
+    // GEN 5 (Era de Viserys I)
+    { id:"corlys", name:"Lord Corlys Velaryon", short:"Corlys Velaryon", title:"La Serpiente Marina · Mano de Rhaenyra", house:"Velaryon", gen:5, faction:"black", gender:"M", king:false, dragon:null, x:260, y:Y[5],
+      bio:"Señor de Marcaderiva y comandante de la flota Velaryon. Esposo de Rhaenys y padre de Laena y Laenor. Al final de la T2 sirve como Mano de la Reina Rhaenyra.",
+      art:{ ...VEL_SKIN, bg1:"#134654", bg2:"#06171d", rim:"#34a2bd", hair:"#ecebe4", style:"locs", beard:"royal_trim", eye:"#4a3b31", outfit1:"#0e2a33", outfit2:"#1d5a6e" } },
+    { id:"rhaenys_tqwn", name:"Princesa Rhaenys Targaryen", short:"Princesa Rhaenys", title:"La Reina que Nunca Fue", house:"Targaryen", gen:5, faction:"black", gender:"F", king:false, dragon:"Meleys", x:480, y:Y[5],
+      bio:"Hija única de Aemon y Jocelyn Baratheon. Descartada en el Gran Consejo del 101. Fiel defensora del Bando Negro; cayó junto a Meleys en Reposo del Grajo (T2).",
+      art:{ bg1:"#69171e", style:"royal_updo", gender:"F", crown:"circlet_gold", outfit1:"#241f24", outfit2:"#8a1e28" } },
+    { id:"rhea_royce", name:"Lady Rhea Royce", short:"Rhea Royce", title:"1.ª esposa de Daemon (Sin hijos)", house:"Royce", gen:5, faction:"historic", gender:"F", king:false, dragon:null, x:700, y:Y[5], optional:"rhea_royce",
+      bio:"Señora de Piedra de las Runas en el Valle y primera esposa de Daemon Targaryen. Matrimonio sin hijos; murió en la T1.",
+      art:{ bg1:"#4a3119", bg2:"#170e07", rim:"#9c6b35", hair:"#362218", hairSh:"#1c100b", style:"medium_waves", gender:"F", eye:"#4d3a28", expr:"fierce", outfit2:"#784f26" } },
+    { id:"daemon", name:"Príncipe Daemon Targaryen", short:"Príncipe Daemon", title:"Príncipe Consorte · Bando Negro", house:"Targaryen", gen:5, faction:"black", gender:"M", king:false, dragon:"Caraxes", x:960, y:Y[5],
+      bio:"Hermano menor de Viserys I y jinete de Caraxes. Casado con Rhea Royce, luego Laena Velaryon (Baela y Rhaena) y después su sobrina Rhaenyra (Aegon el Joven y Viserys). Al final de la T2 reúne un ejército en Harrenhal.",
+      art:{ bg1:"#6e141b", rim:"#d93848", style:"sleek_long", expr:"fierce", outfit1:"#141316", outfit2:"#7a141d" } },
+    { id:"aemma", name:"Reina Aemma Arryn", short:"Aemma Arryn", title:"1.ª esposa de Viserys I", house:"Arryn", gen:5, faction:"arryn", gender:"F", king:false, dragon:null, x:1460, y:Y[5],
+      bio:"Hija de Daella Targaryen y Rodrik Arryn, prima hermana y primera esposa de Viserys I. Madre de Rhaenyra; murió en el parto en el episodio 1.",
+      art:{ bg1:"#253d5c", bg2:"#0a1320", rim:"#5b9bd5", style:"royal_updo", gender:"F", eye:"#5a7da8", outfit1:"#1a2b40", outfit2:"#375a85" } },
+    { id:"viserys1", name:"Rey Viserys I Targaryen", short:"Rey Viserys I", title:"5.º Rey de los Siete Reinos", house:"Targaryen", gen:5, faction:"historic", gender:"M", king:true, dragon:"Balerion (antiguo)", x:1690, y:Y[5],
+      bio:"Elegido en el Gran Consejo del 101. Nombró heredera a su hija Rhaenyra y mantuvo esa decisión tras casarse con Alicent. Su muerte al final de la T1 desató la guerra civil.",
+      art:{ bg1:"#661a1a", rim:"#d9b15f", style:"medium_waves", beard:"short", crown:"gold_king" } },
+    { id:"alicent", name:"Reina Alicent Hightower", short:"Alicent Hightower", title:"2.ª esposa de Viserys I · Reina Viuda", house:"Hightower", gen:5, faction:"green", gender:"F", king:false, dragon:null, x:1920, y:Y[5],
+      bio:"Hija de Otto Hightower y segunda esposa de Viserys I. Madre de Aegon II, Helaena, Aemond y Daeron. Al final de la T2 busca una salida desesperada en Rocadragón.",
+      art:{ bg1:"#184a2d", bg2:"#071a0f", rim:"#38a86b", hair:"#6e311f", hairSh:"#3d170d", hairHi:"#994932", style:"long_wavy", gender:"F", eye:"#523a29", outfit1:"#12301e", outfit2:"#256b42" } },
+
+    // GEN 6 (Protagonistas de la Danza)
+    { id:"laena", name:"Lady Laena Velaryon", short:"Laena Velaryon", title:"2.ª esposa de Daemon", house:"Velaryon", gen:6, faction:"black", gender:"F", king:false, dragon:"Vhagar (antes de Aemond)", x:620, y:Y[6],
+      bio:"Hija de Rhaenys y Corlys Velaryon. Reclamó a Vhagar y se casó con Daemon Targaryen, con quien tuvo a las gemelas Baela y Rhaena. Falleció en Pentos en la T1.",
+      art:{ ...VEL_SKIN, bg1:"#163e4d", bg2:"#07161c", rim:"#34a2bd", style:"locs", gender:"F", eye:"#4a3b31", outfit1:"#122c36", outfit2:"#1f566b" } },
+    { id:"rhaenyra", name:"Reina Rhaenyra Targaryen", short:"Reina Rhaenyra", title:"Heredera de Viserys I · Bando Negro", house:"Targaryen", gen:6, faction:"black", gender:"F", king:true, dragon:"Syrax", x:1260, y:Y[6],
+      bio:"Hija de Viserys I y Aemma Arryn, designada heredera al Trono de Hierro. Casada primero con Laenor Velaryon (Jace, Luke y Joffrey) y luego con Daemon (Aegon el Joven y Viserys). Lidera el Bando Negro desde Rocadragón al final de la T2.",
+      art:{ bg1:"#70161e", rim:"#d93848", style:"long_wavy", gender:"F", crown:"queen_gold", outfit1:"#1c1215", outfit2:"#8f1c26" } },
+    { id:"laenor", name:"Ser Laenor Velaryon", short:"Laenor Velaryon", title:"1.º esposo oficial de Rhaenyra", house:"Velaryon", gen:6, faction:"velaryon", gender:"M", king:false, dragon:"Bruma (Seasmoke)", x:1560, y:Y[6],
+      bio:"Hijo de Rhaenys y Corlys, primer esposo de Rhaenyra y padre legal de Jacaerys, Lucerys y Joffrey. En la T1 fingió su muerte para escapar a Essos.",
+      art:{ ...VEL_SKIN, bg1:"#134654", bg2:"#06171d", rim:"#34a2bd", style:"locs", eye:"#4a3b31", outfit1:"#102b33", outfit2:"#1c5466" } },
+    { id:"harwin_strong", name:"Ser Harwin Strong", short:"Harwin Strong", title:"Padre biológico de Jace, Luke y Joffrey", house:"Strong", gen:6, faction:"black", gender:"M", king:false, dragon:null, x:1790, y:Y[6], optional:"harwin",
+      bio:"Comandante de la Guardia de la Ciudad y fiel protector de Rhaenyra. Padre biológico de Jacaerys, Lucerys y Joffrey Velaryon. Falleció en Harrenhal en la T1.",
+      art:{ bg1:"#3b2f20", bg2:"#140f09", rim:"#e5a93c", hair:"#3b2618", hairSh:"#1f130b", hairHi:"#63432c", style:"curls_short", eye:"#5c3b22", beard:"royal_trim", outfit1:"#241c14", outfit2:"#5c4428" } },
+    { id:"aegon2", name:"Rey Aegon II Targaryen", short:"Rey Aegon II", title:"Rey del Bando Verde", house:"Targaryen", gen:6, faction:"green", gender:"M", king:true, dragon:"Fuegosol (Sunfyre)", x:2100, y:Y[6],
+      bio:"Hijo mayor de Viserys I y Alicent Hightower, coronado en Desembarco del Rey. Casado con su hermana Helaena. Gravemente herido en Reposo del Grajo, abandona la capital con Larys al final de la T2.",
+      art:{ bg1:"#174a2c", bg2:"#061a0e", rim:"#38a86b", style:"medium_waves", crown:"conqueror", outfit1:"#142419", outfit2:"#24633e" } },
+    { id:"helaena", name:"Reina Helaena Targaryen", short:"Reina Helaena", title:"Reina Consorte · Bando Verde", house:"Targaryen", gen:6, faction:"green", gender:"F", king:false, dragon:"Sueñafuego (Dreamfyre)", x:2340, y:Y[6],
+      bio:"Hija de Viserys I y Alicent, casada con su hermano Aegon II. Madre de los mellizos Jaehaerys y Jaehaera. Posee misteriosas visiones proféticas.",
+      art:{ bg1:"#1b5232", bg2:"#071c10", rim:"#38a86b", style:"long_wavy", gender:"F", crown:"circlet_gold", outfit1:"#162b1f", outfit2:"#2c7049" } },
+    { id:"aemond", name:"Príncipe Aemond Targaryen", short:"Príncipe Aemond", title:"Príncipe Regente · Bando Verde", house:"Targaryen", gen:6, faction:"green", gender:"M", king:false, dragon:"Vhagar", x:2570, y:Y[6],
+      bio:"Segundo hijo varón de Viserys I y Alicent. Reclamó a Vhagar tras la muerte de Laena y perdió un ojo de niño. Al final de la T2 gobierna como Príncipe Regente.",
+      art:{ bg1:"#16452a", bg2:"#06170d", rim:"#38a86b", style:"sleek_long", eyePatch:true, expr:"fierce", outfit1:"#111a14", outfit2:"#1f5436" } },
+    { id:"daeron", name:"Príncipe Daeron Targaryen", short:"Príncipe Daeron", title:"Hijo menor · Criado en Antigua", house:"Targaryen", gen:6, faction:"green", gender:"M", king:false, dragon:"Tessarion", x:2780, y:Y[6],
+      bio:"Hijo menor de Viserys I y Alicent, criado en Antigua. Al final de la T2 se observa a su dragón Tessarion volando junto al ejército Hightower hacia la guerra.",
+      art:{ bg1:"#194d30", bg2:"#071a0f", rim:"#38a86b", style:"curls_short", age:"young", outfit1:"#14261c", outfit2:"#296b45" } },
+
+    // GEN 7 (Los Niños — Final T2)
+    { id:"baela", name:"Lady Baela Targaryen", short:"Baela", title:"Hija de Daemon y Laena", house:"Targaryen", gen:7, faction:"black", gender:"F", king:false, dragon:"Danzarina Lunar", x:540, y:Y[7],
+      bio:"Gemela de Rhaena, hija de Daemon y Laena Velaryon. Comprometida con Jacaerys y jinete activa de Danzarina Lunar en la T2.",
+      art:{ ...VEL_SKIN, bg1:"#63161e", rim:"#d93848", style:"locs", gender:"F", eye:"#4a3b31", outfit2:"#801c26" } },
+    { id:"rhaena_d", name:"Lady Rhaena Targaryen", short:"Rhaena", title:"Hija de Daemon y Laena", house:"Targaryen", gen:7, faction:"black", gender:"F", king:false, dragon:"Sin dragón aún (fin T2)", x:740, y:Y[7],
+      bio:"Gemela de Baela, hija de Daemon y Laena Velaryon. Escolta a los niños de Rhaenyra al Valle y al final de la T2 encuentra un dragón salvaje en las montañas.",
+      art:{ ...VEL_SKIN, bg1:"#63161e", rim:"#d93848", style:"locs", gender:"F", eye:"#4a3b31", outfit2:"#701a24" } },
+    { id:"aegon_younger", name:"Príncipe Aegon Targaryen", short:"Aegon 'el Joven'", title:"Hijo de Rhaenyra y Daemon", house:"Targaryen", gen:7, faction:"black", gender:"M", king:false, dragon:"Borrasca (Stormcloud)", x:990, y:Y[7],
+      bio:"Primer hijo de Rhaenyra y Daemon. Enviado rumbo a Pentos al final de la T2 junto a su hermano Viserys para mantenerlo a salvo.",
+      art:{ bg1:"#63171e", rim:"#d93848", style:"child_soft", age:"child" } },
+    { id:"viserys_younger", name:"Príncipe Viserys Targaryen", short:"Viserys (niño)", title:"Hijo de Rhaenyra y Daemon", house:"Targaryen", gen:7, faction:"black", gender:"M", king:false, dragon:"Huevo de dragón", x:1190, y:Y[7],
+      bio:"Hijo menor de Rhaenyra y Daemon, nombrado en honor a su abuelo Viserys I. Viaja hacia Essos con su hermano Aegon al final de la T2.",
+      art:{ bg1:"#63171e", rim:"#d93848", style:"child_soft", age:"child" } },
+    { id:"jacaerys", name:"Príncipe Jacaerys Velaryon", short:"Jacaerys 'Jace'", title:"Heredero de Rhaenyra", house:"Velaryon", gen:7, faction:"black", gender:"M", king:false, dragon:"Vermax", x:1440, y:Y[7],
+      bio:"Primogénito de Rhaenyra (legalmente Velaryon, biológicamente Strong). Comprometido con Baela y principal diplomático del Bando Negro en la T2.",
+      art:{ bg1:"#59161d", rim:"#d93848", hair:"#362318", hairSh:"#1c100a", hairHi:"#593b2a", style:"curls_short", eye:"#4d3524", outfit2:"#7a1b24" } },
+    { id:"lucerys", name:"Príncipe Lucerys Velaryon", short:"Lucerys 'Luke'", title:"Hijo de Rhaenyra", house:"Velaryon", gen:7, faction:"black", gender:"M", king:false, dragon:"Arrax", x:1640, y:Y[7],
+      bio:"Segundo hijo de Rhaenyra (legalmente Velaryon, biológicamente Strong). Murió junto a su dragón Arrax sobre Bastión de Tormentas al final de la T1.",
+      art:{ bg1:"#59161d", rim:"#d93848", hair:"#3b2619", hairSh:"#1f130c", hairHi:"#61402c", style:"curls_short", age:"young", eye:"#4d3524", outfit2:"#701a22" } },
+    { id:"joffrey", name:"Príncipe Joffrey Velaryon", short:"Joffrey", title:"Hijo de Rhaenyra", house:"Velaryon", gen:7, faction:"black", gender:"M", king:false, dragon:"Tyraxes", x:1840, y:Y[7],
+      bio:"Tercer hijo de Rhaenyra (legalmente Velaryon, biológicamente Strong). En la T2 es enviado al Nido de Águilas bajo el cuidado de Lady Jeyne Arryn.",
+      art:{ bg1:"#59161d", rim:"#d93848", hair:"#4f3320", hairSh:"#2b1a0f", hairHi:"#785035", style:"child_soft", age:"child", eye:"#4d3524" } },
+    { id:"jaehaerys_kid", name:"Príncipe Jaehaerys Targaryen", short:"Jaehaerys (niño)", title:"Hijo de Aegon II y Helaena", house:"Targaryen", gen:7, faction:"green", gender:"M", king:false, dragon:null, x:2120, y:Y[7],
+      bio:"Hijo mellizo y heredero de Aegon II y Helaena. Asesinado en la Fortaleza Roja al inicio de la T2 en el ataque de Sangre y Queso.",
+      art:{ bg1:"#194d30", bg2:"#071a0f", rim:"#38a86b", style:"child_soft", age:"child", outfit2:"#296b45" } },
+    { id:"jaehaera_kid", name:"Princesa Jaehaera Targaryen", short:"Jaehaera", title:"Hija de Aegon II y Helaena", house:"Targaryen", gen:7, faction:"green", gender:"F", king:false, dragon:null, x:2320, y:Y[7],
+      bio:"Hija melliza de Aegon II y Helaena. Única hija sobreviviente de los reyes Verdes al finalizar la Temporada 2.",
+      art:{ bg1:"#194d30", bg2:"#071a0f", rim:"#38a86b", style:"child_soft", gender:"F", age:"child", outfit2:"#296b45" } }
+  ];
+
+  PEOPLE.forEach(p => { p.portrait = buildPortraitURI(p.id, p.art); });
+
+  const UNIONS = [
+    { id:"u_aegon_visenya", partners:["visenya","aegon1"], label:"Matrimonio: Aegon I + Visenya", badge:"💍", kind:"marriage", ux:1120, uy:Y[1], busY:270, color:"#d4a24c", children:["maegor1"] },
+    { id:"u_aegon_rhaenys", partners:["aegon1","rhaenys1"], label:"Matrimonio: Aegon I + Rhaenys", badge:"💍", kind:"marriage", ux:1360, uy:Y[1], busY:270, color:"#d4a24c", children:["aenys1"] },
+    { id:"u_aenys_alyssa", partners:["aenys1","alyssa_velaryon"], label:"Matrimonio: Aenys I + Alyssa Velaryon", badge:"💍", kind:"marriage", ux:1480, uy:Y[2], busY:540, color:"#d4a24c", children:["rhaena_g2","aegon_uncrowned","viserys_g2","jaehaerys1","alysanne","vaella_g2"] },
+    { id:"u_jaehaerys_alysanne", partners:["jaehaerys1","alysanne"], label:"Matrimonio: Jaehaerys I + Alysanne (13 hijos)", badge:"💍", kind:"marriage", ux:1620, uy:Y[3], busY:825, color:"#e0b85c",
+      children:["aemon","baelon","alyssa_targaryen","daella","aegon_g3","daenerys_g3","maegelle","vaegon","saera","viserra","gaemon_g3","valerion_g3","gael"] },
+    { id:"u_aemon_jocelyn", partners:["jocelyn_baratheon","aemon"], label:"Matrimonio: Aemon + Jocelyn Baratheon", badge:"💍", kind:"marriage", ux:370, uy:Y[4], busY:1135, color:"#d4a24c", children:["rhaenys_tqwn"] },
+    { id:"u_baelon_alyssa", partners:["baelon","alyssa_targaryen"], label:"Matrimonio: Baelon + Alyssa Targaryen", badge:"💍", kind:"marriage", ux:1035, uy:Y[4], busY:1135, color:"#e06d53", children:["daemon","viserys1"] },
+    { id:"u_daella_rodrik", partners:["daella","rodrik_arryn"], label:"Matrimonio: Daella Targaryen + Rodrik Arryn", badge:"💍", kind:"marriage", ux:1575, uy:Y[4], busY:1168, color:"#5b9bd5", children:["aemma"] },
+    { id:"u_corlys_rhaenys", partners:["corlys","rhaenys_tqwn"], label:"Matrimonio: Corlys Velaryon + Rhaenys", badge:"💍", kind:"marriage", ux:370, uy:Y[5], busY:1470, color:"#38a3bd", children:["laena","laenor"] },
+    { id:"u_daemon_rhea", partners:["rhea_royce","daemon"], label:"1.º Matrimonio de Daemon: Rhea Royce (sin hijos)", badge:"1.º", kind:"marriage", ux:830, uy:Y[5], busY:null, color:"#a87948", optional:"rhea_royce", children:[] },
+    { id:"u_aemma_viserys", partners:["aemma","viserys1"], label:"1.º Matrimonio de Viserys I: Aemma Arryn", badge:"1.º", kind:"marriage", ux:1575, uy:Y[5], busY:1502, color:"#6cb2eb", children:["rhaenyra"] },
+    { id:"u_viserys_alicent", partners:["viserys1","alicent"], label:"2.º Matrimonio de Viserys I: Alicent Hightower", badge:"2.º", kind:"marriage", ux:1805, uy:Y[5], busY:1480, color:"#3ca86a", children:["aegon2","helaena","aemond","daeron"] },
+    { id:"u_daemon_laena", partners:["daemon","laena"], label:"2.º Matrimonio de Daemon: Laena Velaryon", badge:"2.º", kind:"cross_marriage", ux:790, uy:Y[6], busY:1835, color:"#d94f5c", children:["baela","rhaena_d"] },
+    { id:"u_daemon_rhaenyra", partners:["daemon","rhaenyra"], label:"3.º de Daemon / 2.º de Rhaenyra", badge:"💍", kind:"cross_marriage", ux:1110, uy:Y[6], busY:1835, color:"#e63946", children:["aegon_younger","viserys_younger"] },
+    { id:"u_rhaenyra_laenor", partners:["rhaenyra","laenor"], label:"1.º Matrimonio oficial de Rhaenyra: Laenor Velaryon", badge:"1.º", kind:"marriage", ux:1410, uy:Y[6], busY:1835, color:"#38a3bd", children:["jacaerys","lucerys","joffrey"] },
+    { id:"u_harwin_rhaenyra", partners:["rhaenyra","harwin_strong"], label:"Paternidad biológica: Rhaenyra + Ser Harwin Strong", badge:"DNA", kind:"bio", ux:1790, uy:1768, busY:1865, color:"#e5a93c", optional:"harwin", children:["jacaerys","lucerys","joffrey"] },
+    { id:"u_aegon2_helaena", partners:["aegon2","helaena"], label:"Matrimonio: Rey Aegon II + Reina Helaena", badge:"💍", kind:"marriage", ux:2220, uy:Y[6], busY:1835, color:"#3ca86a", children:["jaehaerys_kid","jaehaera_kid"] }
+  ];
+
+  const ERAS = [
+    { gen:1, y:Y[1], title:"GEN I", sub:"La Conquista" },
+    { gen:2, y:Y[2], title:"GEN II", sub:"Hijos de Aegon I" },
+    { gen:3, y:Y[3], title:"GEN III", sub:"El Viejo Rey" },
+    { gen:4, y:Y[4], title:"GEN IV", sub:"Hijos de Jaehaerys I" },
+    { gen:5, y:Y[5], title:"GEN V", sub:"Era de Viserys I" },
+    { gen:6, y:Y[6], title:"GEN VI", sub:"Danza de Dragones" },
+    { gen:7, y:Y[7], title:"GEN VII", sub:"Los Niños (Fin T2)" }
+  ];
+
+  const byId = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
+
+  /* =========================================================================
+     3. ESTADO Y MOTOR DE RENDERIZADO ORTOGONAL
+     ========================================================================= */
+  const state = {
+    scale: 0.56, tx: 180, ty: 24,
+    dragging: false, dragStartX: 0, dragStartY: 0,
+    selectedId: null, factionFilter: "all",
+    showHarwin: true, showRhea: false, showJaehaerysAll: false,
+    kinshipPath: null
+  };
+
+  const els = {
+    viewport: document.getElementById("viewport"),
+    world: document.getElementById("world"),
+    eraBands: document.getElementById("eraBands"),
+    factionZones: document.getElementById("factionZones"),
+    svg: document.getElementById("connectorsSvg"),
+    badges: document.getElementById("unionBadges"),
+    cards: document.getElementById("cardsLayer"),
+    dossier: document.getElementById("dossier"),
+    dossierHeader: document.getElementById("dossierHeader"),
+    dossierBody: document.getElementById("dossierBody"),
+    tooltip: document.getElementById("tooltip"),
+    zoomPct: document.getElementById("zoomPct"),
+    clearSelBtn: document.getElementById("clearSelBtn"),
+    kinshipPanel: document.getElementById("kinshipPanel"),
+    kinSelectA: document.getElementById("kinSelectA"),
+    kinSelectB: document.getElementById("kinSelectB"),
+    kinshipResult: document.getElementById("kinshipResult")
+  };
+
+  function isVisiblePerson(p) {
+    if (!p.optional) return true;
+    if (p.optional === "harwin") return state.showHarwin;
+    if (p.optional === "rhea_royce") return state.showRhea;
+    if (p.optional === "jaehaerys_all") return state.showJaehaerysAll;
+    return true;
+  }
+
+  function isVisibleUnion(u) {
+    if (u.optional === "harwin") return state.showHarwin;
+    if (u.optional === "rhea_royce") return state.showRhea;
+    return true;
+  }
+
+  function applyTransform() {
+    els.world.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
+    els.zoomPct.textContent = `${Math.round(state.scale * 100)}%`;
+  }
+
+  function svgEl(tag, attrs = {}) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    return el;
+  }
+
+  function addOrthPath(group, d, color, extraClass = "") {
+    group.appendChild(svgEl("path", { d, class: "edge-halo" }));
+    group.appendChild(svgEl("path", { d, class: `edge-line ${extraClass}`, stroke: color }));
+  }
+
+  function renderTree() {
+    const worldW = state.showJaehaerysAll ? 3720 : 2980;
+    const worldH = 2240;
+    els.world.style.width = worldW + "px";
+    els.world.style.height = worldH + "px";
+    els.svg.setAttribute("width", worldW);
+    els.svg.setAttribute("height", worldH);
+
+    // Bandas generacionales
+    els.eraBands.innerHTML = ERAS.map(e => `
+      <div class="era-band" style="top:${e.y - 105}px; width:${worldW}px;">
+        <div class="era-label"><strong>${e.title}</strong><span>${e.sub}</span></div>
+      </div>
+    `).join("");
+
+    // Zonas de Bando Negro / Bando Verde
+    els.factionZones.innerHTML = `
+      <div class="faction-zone zone-black" style="left:430px; top:1545px; width:1520px; height:605px;">
+        <span class="faction-zone-tag">EL BANDO NEGRO · RHAENYRA Y DAEMON</span>
+      </div>
+      <div class="faction-zone zone-green" style="left:1990px; top:1545px; width:900px; height:605px;">
+        <span class="faction-zone-tag">EL BANDO VERDE · AEGON II Y ALICENT</span>
+      </div>
+    `;
+
+    // Conectores y Badges de Matrimonio
+    els.svg.innerHTML = "";
+    els.badges.innerHTML = "";
+    const CARD_TOP = 78;
+
+    UNIONS.filter(isVisibleUnion).forEach(u => {
+      const g = svgEl("g", { class: "edge-group", "data-union": u.id });
+      const visChildren = u.children.filter(cid => isVisiblePerson(byId[cid]));
+
+      if (u.kind === "marriage") {
+        const p1 = byId[u.partners[0]], p2 = byId[u.partners[1]];
+        addOrthPath(g, `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`, u.color, "marriage-bar");
+        if (visChildren.length && u.busY) {
+          addOrthPath(g, `M ${u.ux} ${u.uy} L ${u.ux} ${u.busY}`, u.color);
+          const xs = visChildren.map(cid => byId[cid].x);
+          const minX = Math.min(...xs, u.ux), maxX = Math.max(...xs, u.ux);
+          addOrthPath(g, `M ${minX} ${u.busY} L ${maxX} ${u.busY}`, u.color);
+          visChildren.forEach(cid => {
+            const c = byId[cid];
+            addOrthPath(g, `M ${c.x} ${u.busY} L ${c.x} ${c.y - CARD_TOP}`, u.color);
+          });
+        }
+      } else if (u.kind === "cross_marriage") {
+        // Tronco limpio de Daemon (Gen 5) bajando entre Laena y Rhaenyra (Gen 6)
+        const d = byId[u.partners[0]], sp = byId[u.partners[1]];
+        addOrthPath(g, `M ${d.x} ${d.y + CARD_TOP} L ${d.x} ${u.uy} L ${sp.x} ${u.uy}`, u.color, "marriage-bar");
+        if (visChildren.length && u.busY) {
+          addOrthPath(g, `M ${u.ux} ${u.uy} L ${u.ux} ${u.busY}`, u.color);
+          const xs = visChildren.map(cid => byId[cid].x);
+          const minX = Math.min(...xs, u.ux), maxX = Math.max(...xs, u.ux);
+          addOrthPath(g, `M ${minX} ${u.busY} L ${maxX} ${u.busY}`, u.color);
+          visChildren.forEach(cid => {
+            const c = byId[cid];
+            addOrthPath(g, `M ${c.x} ${u.busY} L ${c.x} ${c.y - CARD_TOP}`, u.color);
+          });
+        }
+      } else if (u.kind === "bio") {
+        const hw = byId["harwin_strong"];
+        addOrthPath(g, `M ${hw.x} ${hw.y + CARD_TOP} L ${u.ux} ${u.busY}`, u.color, "bio-line");
+        const xs = visChildren.map(cid => byId[cid].x);
+        const minX = Math.min(...xs, u.ux), maxX = Math.max(...xs, u.ux);
+        addOrthPath(g, `M ${minX} ${u.busY} L ${maxX} ${u.busY}`, u.color, "bio-line");
+        visChildren.forEach(cid => {
+          const c = byId[cid];
+          addOrthPath(g, `M ${c.x + 14} ${u.busY} L ${c.x + 14} ${c.y - CARD_TOP}`, u.color, "bio-line");
+        });
+      }
+
+      els.svg.appendChild(g);
+
+      // Badge interactivo en el punto de unión
+      const badge = document.createElement("button");
+      badge.className = "union-badge" + (u.kind === "bio" ? " bio-badge" : "");
+      badge.style.left = u.ux + "px";
+      badge.style.top = u.uy + "px";
+      badge.dataset.union = u.id;
+      badge.textContent = u.badge;
+      badge.addEventListener("mouseenter", ev => showTooltip(ev, u.label));
+      badge.addEventListener("mousemove", moveTooltip);
+      badge.addEventListener("mouseleave", hideTooltip);
+      badge.addEventListener("click", ev => {
+        ev.stopPropagation();
+        highlightUnion(u);
+      });
+      els.badges.appendChild(badge);
+    });
+
+    // Tarjetas de personajes
+    els.cards.innerHTML = "";
+    PEOPLE.filter(isVisiblePerson).forEach(p => {
+      const card = document.createElement("div");
+      card.className = `person-card faction-${p.faction}` + (p.king ? " is-king" : "");
+      card.style.left = p.x + "px";
+      card.style.top = p.y + "px";
+      card.dataset.id = p.id;
+      card.innerHTML = `
+        <div class="portrait-ring"><img src="${p.portrait}" alt="${p.name}" /></div>
+        <div class="card-name">${p.short}</div>
+        <div class="card-title">${p.title}</div>
+        ${p.dragon ? `<div class="card-dragon">🐉 ${p.dragon}</div>` : ""}
+      `;
+      card.addEventListener("click", ev => { ev.stopPropagation(); selectPerson(p.id); });
+      els.cards.appendChild(card);
+    });
+
+    refreshHighlights();
+  }
+
+  /* =========================================================================
+     4. RESALTADO DE LINAJE, FILTROS Y FICHA DE PERSONAJE
+     ========================================================================= */
+  function getParents(id, includeBio = true) {
+    const res = [];
+    UNIONS.forEach(u => {
+      if (!includeBio && u.kind === "bio") return;
+      if (u.children.includes(id)) u.partners.forEach(pid => { if (!res.some(r => r.id === pid)) res.push({ id: pid, bio: u.kind === "bio" }); });
+    });
+    return res;
+  }
+
+  function getSpouses(id) {
+    const res = [];
+    UNIONS.forEach(u => {
+      if (u.kind === "bio") return;
+      if (u.partners.includes(id)) {
+        const other = u.partners.find(x => x !== id);
+        res.push({ id: other, union: u });
+      }
+    });
+    return res;
+  }
+
+  function getChildren(id, includeBio = true) {
+    const res = [];
+    UNIONS.forEach(u => {
+      if (!includeBio && u.kind === "bio") return;
+      if (u.partners.includes(id)) {
+        const other = u.partners.find(x => x !== id);
+        u.children.forEach(cid => res.push({ id: cid, withId: other, bio: u.kind === "bio" }));
+      }
+    });
+    return res;
+  }
+
+  function getAncestors(id) {
+    const set = new Set(), stack = [id];
+    while (stack.length) {
+      const cur = stack.pop();
+      getParents(cur, state.showHarwin).forEach(p => { if (!set.has(p.id)) { set.add(p.id); stack.push(p.id); } });
+    }
+    return set;
+  }
+
+  function getDescendants(id) {
+    const set = new Set(), stack = [id];
+    while (stack.length) {
+      const cur = stack.pop();
+      getChildren(cur, state.showHarwin).forEach(c => { if (!set.has(c.id)) { set.add(c.id); stack.push(c.id); } });
+    }
+    return set;
+  }
+
+  function matchesFaction(p) {
+    const f = state.factionFilter;
+    if (f === "all") return true;
+    if (f === "kings") return p.king;
+    if (f === "velaryon") return p.house === "Velaryon" || p.id === "rhaenys_tqwn";
+    return p.faction === f;
+  }
+
+  function refreshHighlights() {
+    const cards = els.cards.querySelectorAll(".person-card");
+    const edges = els.svg.querySelectorAll(".edge-group");
+    const badges = els.badges.querySelectorAll(".union-badge");
+
+    cards.forEach(c => c.classList.remove("dimmed", "selected", "hl-ancestor", "hl-spouse", "hl-descendant", "hl-kinship"));
+    edges.forEach(e => e.classList.remove("dimmed", "highlighted", "kinship-path"));
+    badges.forEach(b => b.classList.remove("dimmed"));
+
+    // Modo 1: Ruta de Calculadora de Parentesco
+    if (state.kinshipPath && state.kinshipPath.nodes.length) {
+      const nodeSet = new Set(state.kinshipPath.nodes);
+      const unionSet = new Set(state.kinshipPath.unions);
+      cards.forEach(c => c.classList.add(nodeSet.has(c.dataset.id) ? "hl-kinship" : "dimmed"));
+      edges.forEach(e => e.classList.add(unionSet.has(e.dataset.union) ? "kinship-path" : "dimmed"));
+      badges.forEach(b => { if (!unionSet.has(b.dataset.union)) b.classList.add("dimmed"); });
+      els.clearSelBtn.style.display = "inline-flex";
+      return;
+    }
+
+    // Modo 2: Personaje Seleccionado
+    if (state.selectedId) {
+      const id = state.selectedId;
+      const anc = getAncestors(id);
+      const desc = getDescendants(id);
+      const sp = new Set(getSpouses(id).map(s => s.id));
+      const activeNodes = new Set([id, ...anc, ...desc, ...sp]);
+
+      cards.forEach(c => {
+        const cid = c.dataset.id;
+        if (cid === id) c.classList.add("selected");
+        else if (anc.has(cid)) c.classList.add("hl-ancestor");
+        else if (sp.has(cid)) c.classList.add("hl-spouse");
+        else if (desc.has(cid)) c.classList.add("hl-descendant");
+        else c.classList.add("dimmed");
+      });
+
+      UNIONS.forEach(u => {
+        const el = els.svg.querySelector(`[data-union="${u.id}"]`);
+        const bg = els.badges.querySelector(`[data-union="${u.id}"]`);
+        if (!el) return;
+        const related = u.partners.some(x => activeNodes.has(x)) && (u.partners.every(x => activeNodes.has(x)) || u.children.some(x => activeNodes.has(x)));
+        el.classList.add(related ? "highlighted" : "dimmed");
+        if (bg && !related) bg.classList.add("dimmed");
+      });
+      els.clearSelBtn.style.display = "inline-flex";
+      return;
+    }
+
+    // Modo 3: Filtro de Bando
+    if (state.factionFilter !== "all") {
+      cards.forEach(c => { if (!matchesFaction(byId[c.dataset.id])) c.classList.add("dimmed"); });
+      edges.forEach(e => e.classList.add("dimmed"));
+      els.clearSelBtn.style.display = "inline-flex";
+      return;
+    }
+
+    els.clearSelBtn.style.display = "none";
+  }
+
+  function highlightUnion(u) {
+    state.selectedId = null;
+    state.kinshipPath = { nodes: [...u.partners, ...u.children.filter(id => isVisiblePerson(byId[id]))], unions: [u.id] };
+    closeDossier();
+    refreshHighlights();
+  }
+
+  function selectPerson(id, shouldPan = false) {
+    state.kinshipPath = null;
+    state.selectedId = id;
+    const p = byId[id];
+    if (!p) return;
+    if (shouldPan) panToPoint(p.x, p.y, Math.max(state.scale, 0.78));
+    openDossier(p);
+    refreshHighlights();
+  }
+
+  function openDossier(p) {
+    const factionLabel = { black:"Bando Negro", green:"Bando Verde", velaryon:"Casa Velaryon", arryn:"Casa Arryn", historic:"Dinastía Histórica" }[p.faction] || p.house;
+    const fClass = ["black","green","velaryon"].includes(p.faction) ? p.faction : "";
+    els.dossierHeader.innerHTML = `
+      <div class="dossier-avatar"><img src="${p.portrait}" alt="${p.name}" /></div>
+      <div class="dossier-head-info">
+        <h2>${p.name}</h2>
+        <div class="dossier-subtitle">${p.title}</div>
+        <div class="dossier-badges">
+          <span class="d-badge ${fClass}">${factionLabel}</span>
+          <span class="d-badge">Gen ${p.gen}</span>
+          ${p.dragon ? `<span class="d-badge dragon">🐉 ${p.dragon}</span>` : ""}
+        </div>
+      </div>
+      <button class="dossier-close" id="closeDossierBtn">×</button>
+    `;
+    document.getElementById("closeDossierBtn").onclick = () => { state.selectedId = null; closeDossier(); refreshHighlights(); };
+
+    const parents = getParents(p.id, true);
+    const spouses = getSpouses(p.id);
+    const children = getChildren(p.id, true);
+    const siblings = getSiblings(p.id);
+
+    const makeList = (items, noteFn) => items.map(item => {
+      const rp = byId[item.id];
+      return `<div class="rel-pill" data-jump="${rp.id}">
+        <img src="${rp.portrait}" alt="${rp.short}" />
+        <div><span class="rel-pill-name">${rp.name}</span><span class="rel-pill-note">${noteFn(item, rp)}</span></div>
+      </div>`;
+    }).join("");
+
+    els.dossierBody.innerHTML = `
+      <div class="dossier-actions">
+        <button class="btn" id="centerPersonBtn">🎯 Centrar</button>
+        <button class="btn btn-accent" id="compareFromDossierBtn">⚡ Comparar con...</button>
+      </div>
+      <div class="dossier-bio">${p.bio}</div>
+      ${parents.length ? `<div class="rel-group"><h3>Padres</h3><div class="rel-list">${makeList(parents, (it) => it.bio ? "Padre biológico" : "Progenitor oficial")}</div></div>` : ""}
+      ${spouses.length ? `<div class="rel-group"><h3>Matrimonios / Cónyuges</h3><div class="rel-list">${makeList(spouses, (it) => it.union.label)}</div></div>` : ""}
+      ${children.length ? `<div class="rel-group"><h3>Hijos (${children.length})</h3><div class="rel-list">${makeList(children, (it) => it.bio ? "Hijo biológico (con " + byId[it.withId].short + ")" : "Con " + byId[it.withId].short)}</div></div>` : ""}
+      ${siblings.length ? `<div class="rel-group"><h3>Hermanos / Medio hermanos</h3><div class="rel-list">${makeList(siblings, (it) => it.half ? "Medio hermano/a" : "Hermano/a")}</div></div>` : ""}
+    `;
+
+    document.getElementById("centerPersonBtn").onclick = () => panToPoint(p.x, p.y, 0.85);
+    document.getElementById("compareFromDossierBtn").onclick = () => {
+      els.kinSelectA.value = p.id;
+      openKinship();
+    };
+    els.dossierBody.querySelectorAll("[data-jump]").forEach(el => {
+      el.onclick = () => {
+        const targetId = el.dataset.jump;
+        const tp = byId[targetId];
+        if (tp.optional === "harwin" && !state.showHarwin) { state.showHarwin = true; document.getElementById("toggleHarwin").checked = true; renderTree(); }
+        if (tp.optional === "rhea_royce" && !state.showRhea) { state.showRhea = true; document.getElementById("toggleRhea").checked = true; renderTree(); }
+        if (tp.optional === "jaehaerys_all" && !state.showJaehaerysAll) { state.showJaehaerysAll = true; document.getElementById("toggleJaehaerysAll").checked = true; renderTree(); }
+        selectPerson(targetId, true);
+      };
+    });
+
+    els.dossier.classList.add("open");
+    document.body.classList.add("dossier-open");
+  }
+
+  function closeDossier() {
+    els.dossier.classList.remove("open");
+    document.body.classList.remove("dossier-open");
+  }
+
+  function getSiblings(id) {
+    const myParents = new Set(getParents(id, false).map(x => x.id));
+    if (!myParents.size) return [];
+    const out = [];
+    PEOPLE.forEach(o => {
+      if (o.id === id) return;
+      const op = getParents(o.id, false).map(x => x.id);
+      const shared = op.filter(x => myParents.has(x));
+      if (shared.length > 0) out.push({ id: o.id, half: shared.length < Math.max(myParents.size, op.length) });
+    });
+    return out;
+  }
+
+  /* =========================================================================
+     5. CALCULADORA DE PARENTESCO (BFS + RELACIONES DOBLES TARGARYEN)
+     ========================================================================= */
+  function buildGraph() {
+    const adj = {};
+    PEOPLE.forEach(p => { adj[p.id] = []; });
+    UNIONS.forEach(u => {
+      if (u.kind === "bio" && !state.showHarwin) return;
+      const [p1, p2] = u.partners;
+      if (u.kind !== "bio") {
+        adj[p1].push({ to: p2, rel: "esposo/a de", union: u.id });
+        adj[p2].push({ to: p1, rel: "esposo/a de", union: u.id });
+      }
+      u.children.forEach(cid => {
+        u.partners.forEach(pid => {
+          adj[pid].push({ to: cid, rel: u.kind === "bio" ? "padre biológico de" : "progenitor de", union: u.id });
+          adj[cid].push({ to: pid, rel: u.kind === "bio" ? "hijo biológico de" : "hijo/a de", union: u.id });
+        });
+      });
+    });
+    return adj;
+  }
+
+  function computeKinship(idA, idB) {
+    if (idA === idB) {
+      els.kinshipResult.innerHTML = `<div class="kinship-headline">Son la misma persona (${byId[idA].name}).</div>`;
+      return;
+    }
+    const A = byId[idA], B = byId[idB];
+    const tags = [];
+
+    // Chequeo de relaciones directas y dobles (muy común en Targaryen)
+    if (getSpouses(idA).some(s => s.id === idB)) tags.push("Esposos / Matrimonio");
+    if (getParents(idB, true).some(x => x.id === idA)) tags.push(`${A.short} es progenitor de ${B.short}`);
+    if (getParents(idA, true).some(x => x.id === idB)) tags.push(`${B.short} es progenitor de ${A.short}`);
+
+    const sib = getSiblings(idA).find(s => s.id === idB);
+    if (sib) tags.push(sib.half ? "Medio hermanos" : "Hermanos");
+
+    // Tío / Sobrino
+    const parentsA = getParents(idA, false).map(x => x.id);
+    const parentsB = getParents(idB, false).map(x => x.id);
+    if (parentsB.some(pb => getSiblings(pb).some(s => s.id === idA))) tags.push(`${A.short} es tío/a de ${B.short}`);
+    if (parentsA.some(pa => getSiblings(pa).some(s => s.id === idB))) tags.push(`${B.short} es tío/a de ${A.short}`);
+
+    // Primos hermanos
+    if (!sib && parentsA.some(pa => parentsB.some(pb => getSiblings(pa).some(s => s.id === pb)))) {
+      tags.push("Primos hermanos");
+    }
+
+    // BFS para ruta más corta
+    const adj = buildGraph();
+    const q = [[idA]], visited = new Set([idA]);
+    const edgeMap = {};
+    let path = null;
+    while (q.length) {
+      const curPath = q.shift();
+      const last = curPath[curPath.length - 1];
+      if (last === idB) { path = curPath; break; }
+      for (const e of (adj[last] || [])) {
+        if (!visited.has(e.to)) {
+          visited.add(e.to);
+          edgeMap[`${last}->${e.to}`] = e;
+          q.push([...curPath, e.to]);
+        }
+      }
+    }
+
+    const genDiff = Math.abs(A.gen - B.gen);
+    let headline = tags.length
+      ? tags.join(" · ")
+      : (genDiff === 0 ? "Misma generación (parientes colaterales)" : `Separados por ${genDiff} generación${genDiff > 1 ? "es" : ""}`);
+
+    if (path) {
+      const steps = [], unions = [];
+      for (let i = 0; i < path.length - 1; i++) {
+        const e = edgeMap[`${path[i]}->${path[i+1]}`];
+        unions.push(e.union);
+        steps.push(`<strong>${byId[path[i]].short}</strong> <em>(${e.rel})</em>`);
+      }
+      steps.push(`<strong>${byId[path[path.length - 1]].short}</strong>`);
+      els.kinshipResult.innerHTML = `
+        <div class="kinship-headline">${headline}</div>
+        <div>Grados de separación en el árbol: <strong>${path.length - 1}</strong></div>
+        <div class="kinship-chain">Ruta: ${steps.join(" → ")}</div>
+      `;
+      state.selectedId = null;
+      closeDossier();
+      state.kinshipPath = { nodes: path, unions };
+      refreshHighlights();
+
+      // Encuadrar toda la ruta en pantalla
+      const xs = path.map(id => byId[id].x), ys = path.map(id => byId[id].y);
+      fitBounds(Math.min(...xs) - 180, Math.min(...ys) - 140, Math.max(...xs) + 180, Math.max(...ys) + 140);
+    }
+  }
+
+  function openKinship() {
+    els.kinshipPanel.classList.add("open");
+    computeKinship(els.kinSelectA.value, els.kinSelectB.value);
+  }
+
+  /* =========================================================================
+     6. CÁMARA (PAN, ZOOM, SALTOS POR ERA Y TOOLTIP)
+     ========================================================================= */
+  function fitBounds(x1, y1, x2, y2) {
+    const vw = els.viewport.clientWidth, vh = els.viewport.clientHeight;
+    const bw = Math.max(400, x2 - x1), bh = Math.max(300, y2 - y1);
+    const scale = Math.min(1.05, Math.max(0.24, Math.min((vw - 120) / bw, (vh - 90) / bh)));
+    state.scale = scale;
+    state.tx = vw / 2 - ((x1 + x2) / 2) * scale;
+    state.ty = vh / 2 - ((y1 + y2) / 2) * scale;
+    applyTransform();
+  }
+
+  function panToPoint(x, y, targetScale = state.scale) {
+    const vw = els.viewport.clientWidth, vh = els.viewport.clientHeight;
+    state.scale = targetScale;
+    state.tx = vw / 2 - x * targetScale;
+    state.ty = vh / 2 - y * targetScale;
+    applyTransform();
+  }
+
+  function jumpEra(era) {
+    document.querySelectorAll(".era-jumps .btn").forEach(b => b.classList.toggle("active", b.dataset.era === era));
+    if (era === "all") fitBounds(120, 40, state.showJaehaerysAll ? 3640 : 2890, 2140);
+    else if (era === "conquest") fitBounds(700, 40, 2100, 810);
+    else if (era === "jaehaerys") fitBounds(140, 560, 2060, 1440);
+    else if (era === "dance") fitBounds(140, 1180, 2900, 2140);
+  }
+
+  function showTooltip(ev, text) {
+    els.tooltip.textContent = text;
+    els.tooltip.classList.add("visible");
+    moveTooltip(ev);
+  }
+  function moveTooltip(ev) {
+    els.tooltip.style.left = Math.min(window.innerWidth - 290, ev.clientX + 14) + "px";
+    els.tooltip.style.top = (ev.clientY - 36) + "px";
+  }
+  function hideTooltip() { els.tooltip.classList.remove("visible"); }
+
+  /* =========================================================================
+     7. EVENTOS E INICIALIZACIÓN
+     ========================================================================= */
+  els.viewport.addEventListener("mousedown", ev => {
+    if (ev.target.closest(".person-card") || ev.target.closest(".union-badge")) return;
+    state.dragging = true;
+    state.dragStartX = ev.clientX - state.tx;
+    state.dragStartY = ev.clientY - state.ty;
+    els.viewport.classList.add("dragging");
+  });
+  window.addEventListener("mousemove", ev => {
+    if (!state.dragging) return;
+    state.tx = ev.clientX - state.dragStartX;
+    state.ty = ev.clientY - state.dragStartY;
+    applyTransform();
+  });
+  window.addEventListener("mouseup", () => { state.dragging = false; els.viewport.classList.remove("dragging"); });
+
+  els.viewport.addEventListener("wheel", ev => {
+    ev.preventDefault();
+    const rect = els.viewport.getBoundingClientRect();
+    const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+    const prev = state.scale;
+    const next = Math.min(1.6, Math.max(0.22, prev * (ev.deltaY < 0 ? 1.12 : 0.89)));
+    state.tx = mx - (mx - state.tx) * (next / prev);
+    state.ty = my - (my - state.ty) * (next / prev);
+    state.scale = next;
+    applyTransform();
+  }, { passive: false });
+
+  els.viewport.addEventListener("click", () => {
+    if (state.selectedId || state.kinshipPath) {
+      state.selectedId = null; state.kinshipPath = null; closeDossier(); refreshHighlights();
+    }
+  });
+
+  // Controles de Zoom y Era
+  document.getElementById("zoomInBtn").onclick = () => { state.scale = Math.min(1.6, state.scale * 1.18); applyTransform(); };
+  document.getElementById("zoomOutBtn").onclick = () => { state.scale = Math.max(0.22, state.scale * 0.84); applyTransform(); };
+  document.getElementById("fitBtn").onclick = () => jumpEra("all");
+  els.clearSelBtn.onclick = () => {
+    state.selectedId = null; state.kinshipPath = null; state.factionFilter = "all";
+    document.querySelectorAll("#factionFilters .chip").forEach(c => c.classList.toggle("active", c.dataset.filter === "all"));
+    closeDossier(); refreshHighlights();
+  };
+  document.querySelectorAll(".era-jumps .btn").forEach(b => { b.onclick = () => jumpEra(b.dataset.era); });
+
+  // Filtros y Toggles
+  document.querySelectorAll("#factionFilters .chip").forEach(c => {
+    c.onclick = () => {
+      document.querySelectorAll("#factionFilters .chip").forEach(x => x.classList.remove("active"));
+      c.classList.add("active");
+      state.factionFilter = c.dataset.filter;
+      state.selectedId = null; state.kinshipPath = null; closeDossier(); refreshHighlights();
+    };
+  });
+  document.getElementById("toggleFaces").onchange = e => document.body.classList.toggle("hide-faces", !e.target.checked);
+  document.getElementById("toggleDragons").onchange = e => document.body.classList.toggle("hide-dragons", !e.target.checked);
+  document.getElementById("toggleHarwin").onchange = e => { state.showHarwin = e.target.checked; renderTree(); };
+  document.getElementById("toggleRhea").onchange = e => { state.showRhea = e.target.checked; renderTree(); };
+  document.getElementById("toggleJaehaerysAll").onchange = e => { state.showJaehaerysAll = e.target.checked; renderTree(); };
+  document.getElementById("collapsePanelBtn").onclick = () => document.getElementById("controlsPanel").classList.add("collapsed");
+  document.getElementById("expandPanelBtn").onclick = () => document.getElementById("controlsPanel").classList.remove("collapsed");
+
+  // Buscador con desambiguación de homónimos
+  const sInput = document.getElementById("searchInput"), sRes = document.getElementById("searchResults"), sClr = document.getElementById("searchClear");
+  function updateSearch() {
+    const q = sInput.value.trim().toLowerCase();
+    sClr.classList.toggle("visible", q.length > 0);
+    if (!q) { sRes.classList.remove("open"); return; }
+    const hits = PEOPLE.filter(p => (p.name + " " + p.title + " " + (p.dragon || "")).toLowerCase().includes(q)).slice(0, 10);
+    sRes.innerHTML = hits.length
+      ? hits.map(p => `<div class="search-item" data-id="${p.id}">
+          <img src="${p.portrait}" alt="${p.short}" />
+          <div><div class="search-item-name">${p.name}</div><div class="search-item-meta">Gen ${p.gen} · ${p.title}</div></div>
+        </div>`).join("")
+      : `<div style="padding:10px;font-size:12px;color:#999;">Sin resultados</div>`;
+    sRes.classList.add("open");
+    sRes.querySelectorAll(".search-item").forEach(el => {
+      el.onclick = () => {
+        const tp = byId[el.dataset.id];
+        if (tp.optional === "harwin" && !state.showHarwin) { state.showHarwin = true; document.getElementById("toggleHarwin").checked = true; renderTree(); }
+        if (tp.optional === "rhea_royce" && !state.showRhea) { state.showRhea = true; document.getElementById("toggleRhea").checked = true; renderTree(); }
+        if (tp.optional === "jaehaerys_all" && !state.showJaehaerysAll) { state.showJaehaerysAll = true; document.getElementById("toggleJaehaerysAll").checked = true; renderTree(); }
+        sRes.classList.remove("open");
+        selectPerson(tp.id, true);
+      };
+    });
+  }
+  sInput.addEventListener("input", updateSearch);
+  sClr.onclick = () => { sInput.value = ""; updateSearch(); };
+  document.addEventListener("click", ev => { if (!ev.target.closest(".search-wrap")) sRes.classList.remove("open"); });
+
+  // Calculadora de Parentesco
+  const optHtml = PEOPLE.map(p => `<option value="${p.id}">[Gen ${p.gen}] ${p.name} — ${p.short}</option>`).join("");
+  els.kinSelectA.innerHTML = optHtml;
+  els.kinSelectB.innerHTML = optHtml;
+  els.kinSelectA.value = "daemon";
+  els.kinSelectB.value = "rhaenyra";
+  document.getElementById("openKinshipBtn").onclick = openKinship;
+  document.getElementById("closeKinshipBtn").onclick = () => { els.kinshipPanel.classList.remove("open"); state.kinshipPath = null; refreshHighlights(); };
+  els.kinSelectA.onchange = () => computeKinship(els.kinSelectA.value, els.kinSelectB.value);
+  els.kinSelectB.onchange = () => computeKinship(els.kinSelectA.value, els.kinSelectB.value);
+  document.getElementById("swapKinBtn").onclick = () => {
+    const t = els.kinSelectA.value; els.kinSelectA.value = els.kinSelectB.value; els.kinSelectB.value = t;
+    computeKinship(els.kinSelectA.value, els.kinSelectB.value);
+  };
+  document.querySelectorAll(".kin-presets .chip").forEach(c => {
+    c.onclick = () => {
+      const [a, b] = c.dataset.pair.split(",");
+      els.kinSelectA.value = a; els.kinSelectB.value = b;
+      computeKinship(a, b);
+    };
+  });
+
+  // Inicio
+  renderTree();
+  jumpEra("dance");
+})();
+</script>
+</body>
+</html>
